@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { AuthProvider } from './context/AuthContext';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
+import { FloatingWhatsApp } from './components/common/FloatingWhatsApp';
 import { HomePage } from './pages/HomePage';
 import { DestinationsPage } from './pages/DestinationsPage';
 import { DestinationDetailPage } from './pages/DestinationDetailPage';
@@ -216,6 +217,7 @@ export default function App() {
           {renderCurrentRoute()}
         </main>
         <Footer onNavigate={navigate} />
+        <FloatingWhatsApp />
       </div>
     </AuthProvider>
   );

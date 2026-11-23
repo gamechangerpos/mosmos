@@ -41,6 +41,8 @@ export const PlanTripPage: React.FC<PlanTripPageProps> = ({ onNavigate, initialD
     'Great Migration River Crossings',
     'Big Five Savanna Game Drives',
     'Wildlife Photography Expeditions',
+    'International Flight Booking Assistance',
+    'Ugandan Visa Application Support',
     'Hot Air Balloon Sunrise Safari',
     'Zanzibar / Coastal Beach Extension',
     'Canopy Walkways & Rainforest Hikes',

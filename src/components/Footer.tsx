@@ -148,7 +148,12 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               </li>
               <li>
                 <button onClick={() => onNavigate('/flights')} className="text-[#D9D0C2]/70 hover:text-[#B69A68] transition-colors">
-                  Flight Concierge
+                  International Flights & Charters
+                </button>
+              </li>
+              <li>
+                <button onClick={() => onNavigate('/transportation')} className="text-[#D9D0C2]/70 hover:text-[#B69A68] transition-colors">
+                  Ugandan Visa Assistance
                 </button>
               </li>
               <li>
@@ -237,8 +242,8 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                   KE: +254 798 277 447
                 </a>
                 <span className="text-white/20">|</span>
-                <a href="https://wa.me/256792397899" target="_blank" rel="noopener noreferrer" className="hover:text-[#B69A68] transition-colors underline decoration-[#B69A68]/40">
-                  WhatsApp: +256 792 397 899
+                <a href="https://wa.me/256782844193" target="_blank" rel="noopener noreferrer" className="hover:text-[#B69A68] transition-colors underline decoration-[#B69A68]/40">
+                  WhatsApp: +256 782 844 193
                 </a>
               </div>
               <div className="flex items-center gap-2 pt-0.5">

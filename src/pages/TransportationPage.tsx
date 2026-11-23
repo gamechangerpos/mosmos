@@ -17,7 +17,9 @@ import {
   AlertCircle,
   Clock,
   ShieldCheck,
-  Check
+  Check,
+  Globe,
+  FileText
 } from 'lucide-react';
 
 interface TransportationPageProps {
@@ -40,16 +42,19 @@ const COUNTRIES = [
 
 const TRANSPORT_MODES = [
   { value: 'No preference', label: 'No preference / Best recommendation' },
-  { value: 'Bus', label: 'Executive Bus / Coach' },
-  { value: 'Private car', label: 'Private Car / 4x4 Safari Cruiser' },
-  { value: 'Shared transportation', label: 'Shared Transportation' },
+  { value: 'International flight', label: 'International Flight Booking Assistance' },
   { value: 'Airplane', label: 'Scheduled Domestic / Regional Airplane' },
   { value: 'Private jet', label: 'Private Jet / Air Charter' },
+  { value: 'Private car', label: 'Private Car / 4x4 Safari Cruiser' },
+  { value: 'Bus', label: 'Executive Bus / Coach' },
+  { value: 'Shared transportation', label: 'Shared Transportation' },
   { value: 'Other', label: 'Other (Train, Ferry, Specific transfer)' }
 ];
 
 const ADDITIONAL_SERVICES = [
   { value: 'Transportation only', label: 'Transportation only' },
+  { value: 'International flight booking assistance', label: 'International flight booking assistance' },
+  { value: 'Ugandan visa assistance', label: 'Ugandan visa application & documentation assistance' },
   { value: 'Transportation and accommodation', label: 'Transportation and accommodation' },
   { value: 'Transportation and city tour', label: 'Transportation and city tour' },
   { value: 'Transportation and guided tour', label: 'Transportation and guided safari/tour' },
@@ -191,7 +196,7 @@ export const TransportationPage: React.FC<TransportationPageProps> = ({ onNaviga
 
           <ScrollReveal direction="up" delay={0.3}>
             <p className="text-xs sm:text-sm md:text-base text-[#D9D0C2] font-light max-w-2xl leading-relaxed">
-              Tailored cross-border transit, private transfers, domestic flights, and complete travel coordination across East Africa and beyond.
+              International flight bookings, Ugandan visa assistance, seamless cross-border transit, private transfers, and complete travel arrangements worldwide.
             </p>
           </ScrollReveal>
         </div>
@@ -204,33 +209,41 @@ export const TransportationPage: React.FC<TransportationPageProps> = ({ onNaviga
             Bespoke Travel Solutions
           </span>
           <h2 className="font-serif text-3xl sm:text-4xl font-light text-[#20221F] mb-6">
-            Effortless Journeys Across East Africa & Beyond
+            Effortless Journeys Across East Africa & Global Destinations
           </h2>
           <p className="text-sm sm:text-base text-[#20221F]/75 font-light leading-relaxed mb-6 max-w-3xl mx-auto">
-            MOS MOS provides reliable transportation services and thoughtful travel arrangements tailored to your specific schedule, group size, and comfort preferences. Whether you are traveling between cities, crossing borders, flying into remote national parks, or requiring private chauffeur arrangements, our experienced logistical team ensures every leg of your journey is coordinated with care.
+            MOS MOS provides reliable transportation services and thoughtful travel arrangements tailored to your specific schedule, group size, and comfort preferences. We assist travelers with international flight bookings to destinations worldwide, dedicated guidance on official Ugandan visa requirements and application procedures, cross-border travel between Uganda, Kenya, Tanzania, and Rwanda, as well as private safari cruisers and domestic airstrip connections.
           </p>
           <p className="text-xs sm:text-sm text-[#78634B] font-normal leading-relaxed max-w-2xl mx-auto">
-            Options for different needs and budgets · Cross-border border crossing assistance · Flexible travel arrangements · Coordinated lodging and guided extensions
+            International flight bookings · Ugandan visa application support · Cross-border transit assistance · Options for diverse budgets and flexible arrangements
           </p>
         </ScrollReveal>
       </section>
 
       {/* 3. CORE SERVICE HIGHLIGHTS (Simple & Clean) */}
-      <section className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 mb-16">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mb-16">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           <div className="bg-white border border-[#D9D0C2] p-6 shadow-xs">
-            <Car className="w-6 h-6 text-[#B69A68] mb-3" />
-            <h3 className="font-serif text-lg font-light text-[#20221F] mb-2">Cross-Border & Regional Transit</h3>
+            <Globe className="w-6 h-6 text-[#B69A68] mb-3" />
+            <h3 className="font-serif text-lg font-light text-[#20221F] mb-2">International Flight Bookings</h3>
             <p className="text-xs text-[#20221F]/70 font-light leading-relaxed">
-              Hassle-free transfers between Uganda, Kenya, Tanzania, and Rwanda with verified drivers, executive coaches, and border protocol support.
+              Assistance with international flights to global destinations, long-haul routing guidance, and connecting flights tailored to your schedule.
             </p>
           </div>
 
           <div className="bg-white border border-[#D9D0C2] p-6 shadow-xs">
-            <Plane className="w-6 h-6 text-[#B69A68] mb-3" />
-            <h3 className="font-serif text-lg font-light text-[#20221F] mb-2">Flights & Private Charters</h3>
+            <FileText className="w-6 h-6 text-[#B69A68] mb-3" />
+            <h3 className="font-serif text-lg font-light text-[#20221F] mb-2">Ugandan Visa Assistance</h3>
             <p className="text-xs text-[#20221F]/70 font-light leading-relaxed">
-              Scheduled bush flights directly to safari airstrips, intercity regional flights, and private air charters for rapid, comfortable arrivals.
+              Step-by-step guidance on official Ugandan entry visa requirements, travel documentation checklists, and application support for travelers.
+            </p>
+          </div>
+
+          <div className="bg-white border border-[#D9D0C2] p-6 shadow-xs">
+            <Car className="w-6 h-6 text-[#B69A68] mb-3" />
+            <h3 className="font-serif text-lg font-light text-[#20221F] mb-2">Cross-Border & Regional Transit</h3>
+            <p className="text-xs text-[#20221F]/70 font-light leading-relaxed">
+              Hassle-free road transfers between Uganda, Kenya, Tanzania, and Rwanda with verified drivers, executive coaches, and border support.
             </p>
           </div>
 
@@ -238,7 +251,7 @@ export const TransportationPage: React.FC<TransportationPageProps> = ({ onNaviga
             <ShieldCheck className="w-6 h-6 text-[#B69A68] mb-3" />
             <h3 className="font-serif text-lg font-light text-[#20221F] mb-2">Complete Travel Planning</h3>
             <p className="text-xs text-[#20221F]/70 font-light leading-relaxed">
-              Combine transportation with vetted hotel stays, city tours, safari guides, and custom daily itineraries managed under a single point of contact.
+              Combine flights, transit, vetted hotel stays, city tours, safari guides, and custom daily itineraries managed under a single point of contact.
             </p>
           </div>
         </div>

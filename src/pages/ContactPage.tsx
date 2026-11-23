@@ -210,15 +210,6 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onNavigate }) => {
                           WhatsApp
                         </a>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-[#78634B]">Direct:</span>
-                        <a href="tel:+256792397899" className="hover:text-[#78634B] transition-colors underline decoration-[#78634B]/30">
-                          +256 792 397 899
-                        </a>
-                        <a href="https://wa.me/256792397899" target="_blank" rel="noopener noreferrer" className="text-[10px] uppercase font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 hover:bg-emerald-100">
-                          WhatsApp
-                        </a>
-                      </div>
                     </div>
                   </div>
                 </div>
@@ -353,9 +344,11 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onNavigate }) => {
                         className="w-full bg-[#F7F4ED] border border-[#D9D0C2] text-xs text-[#20221F] px-4 py-3 focus:outline-none focus:border-[#78634B]"
                       >
                         <option value="Safari Planning">Safari Planning</option>
+                        <option value="Transportation & Travel">Transportation & Travel</option>
+                        <option value="International Flight Bookings">International Flight Bookings</option>
+                        <option value="Ugandan Visa Assistance">Ugandan Visa Assistance</option>
+                        <option value="Luxury Lodges & Stays">Luxury Lodges & Stays</option>
                         <option value="Gorilla Permits">Gorilla Permits</option>
-                        <option value="Flight Concierge">Flight Concierge</option>
-                        <option value="Luxury Lodges">Luxury Lodges</option>
                         <option value="Media & Press">Media & Press</option>
                         <option value="General Inquiry">General Inquiry</option>
                       </select>

@@ -341,6 +341,20 @@ export const FlightsPage: React.FC<FlightsPageProps> = ({ onNavigate }) => {
           </div>
         )}
 
+        {/* WhatsApp & Urgent Flight Inquiries Callout */}
+        <div className="mt-12 text-center text-xs text-[#20221F]/70">
+          <p className="font-light">
+            Need urgent assistance with international flights or bush charter routing? Contact our flight desk directly on WhatsApp:{' '}
+            <a href="https://wa.me/256782844193" target="_blank" rel="noopener noreferrer" className="text-[#78634B] font-semibold underline">
+              +256 782 844 193 (Uganda Desk)
+            </a>{' '}
+            or{' '}
+            <a href="https://wa.me/254798277447" target="_blank" rel="noopener noreferrer" className="text-[#78634B] font-semibold underline">
+              +254 798 277 447 (Kenya Desk)
+            </a>
+          </p>
+        </div>
+
       </div>
     </div>
   );
