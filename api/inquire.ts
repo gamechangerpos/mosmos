@@ -6,7 +6,7 @@ import nodemailer from 'nodemailer';
 
 const SUPPORT_EMAIL = process.env.ADMIN_NOTIFICATION_EMAIL || process.env.SUPPORT_EMAIL || 'inquiries@mosmossafaris.com';
 const BUSINESS_NAME = process.env.BUSINESS_NAME || process.env.MAIL_FROM_NAME || 'MOS MOS Safaris';
-const SMTP_HOST = process.env.SMTP_HOST || 'mail.mosmossafaris.com';
+const SMTP_HOST = process.env.SMTP_HOST || 'mail.spacemail.com';
 const SMTP_PORT = Number(process.env.SMTP_PORT) || 465;
 const SMTP_SECURE = process.env.SMTP_SECURE === 'true' || SMTP_PORT === 465;
 const SMTP_USER = process.env.SMTP_USER || 'inquiries@mosmossafaris.com';

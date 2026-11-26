@@ -5,7 +5,7 @@
 import nodemailer from 'nodemailer';
 
 // Configuration from environment variables with exact custom domain defaults
-const SMTP_HOST = process.env.SMTP_HOST || 'mail.mosmossafaris.com';
+const SMTP_HOST = process.env.SMTP_HOST || 'mail.spacemail.com';
 const SMTP_PORT = Number(process.env.SMTP_PORT) || 465;
 const SMTP_SECURE = process.env.SMTP_SECURE === 'true' || SMTP_PORT === 465;
 const SMTP_USER = process.env.SMTP_USER || 'inquiries@mosmossafaris.com';
