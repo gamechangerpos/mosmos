@@ -4,10 +4,15 @@
 
 import nodemailer from 'nodemailer';
 
-const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || 'gamechangerpos@gmail.com';
-const BUSINESS_NAME = process.env.BUSINESS_NAME || 'MOS MOS Safaris';
-const GMAIL_APP_PASSWORD = process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASSWORD || '';
-const GMAIL_USER = process.env.GMAIL_USER || SUPPORT_EMAIL;
+const SUPPORT_EMAIL = process.env.ADMIN_NOTIFICATION_EMAIL || process.env.SUPPORT_EMAIL || 'inquiries@mosmossafaris.com';
+const BUSINESS_NAME = process.env.BUSINESS_NAME || process.env.MAIL_FROM_NAME || 'MOS MOS Safaris';
+const SMTP_HOST = process.env.SMTP_HOST || 'mail.mosmossafaris.com';
+const SMTP_PORT = Number(process.env.SMTP_PORT) || 465;
+const SMTP_SECURE = process.env.SMTP_SECURE === 'true' || SMTP_PORT === 465;
+const SMTP_USER = process.env.SMTP_USER || 'inquiries@mosmossafaris.com';
+const SMTP_PASS = process.env.SMTP_PASS || process.env.SMTP_PASSWORD || process.env.GMAIL_APP_PASSWORD || '';
+const GMAIL_USER = process.env.GMAIL_USER || SMTP_USER;
+const GMAIL_APP_PASSWORD = process.env.GMAIL_APP_PASSWORD || SMTP_PASS;
 
 // In-memory rate limiting map (IP -> timestamp)
 const rateLimitMap = new Map<string, number>();
@@ -151,23 +156,30 @@ export default async function handler(req: any, res: any) {
 </html>`;
 
     // =========================================================================
-    // 7. PRIMARY CARRIER: DIRECT GMAIL SMTP (Zero-cost, 100% genuine sender)
-    // Activated when GMAIL_APP_PASSWORD is set in Vercel Environment Variables
+    // 7. PRIMARY CARRIER: CUSTOM DOMAIN SMTP or GMAIL SMTP
+    // Authenticates using inquiries@mosmossafaris.com or configured credentials
     // =========================================================================
-    if (GMAIL_APP_PASSWORD) {
+    if (SMTP_PASS) {
       try {
-        providerUsed = 'gmail_smtp';
-        const transporter = nodemailer.createTransport({
-          service: 'gmail',
-          auth: {
-            user: GMAIL_USER,
-            pass: GMAIL_APP_PASSWORD
-          }
-        });
+        const isGmail = SMTP_HOST.includes('gmail') || SMTP_USER.includes('@gmail.com');
+        providerUsed = isGmail ? 'gmail_smtp' : 'custom_domain_smtp';
+        const transporter = nodemailer.createTransport(
+          isGmail
+            ? {
+                service: 'gmail',
+                auth: { user: SMTP_USER, pass: SMTP_PASS }
+              }
+            : {
+                host: SMTP_HOST,
+                port: SMTP_PORT,
+                secure: SMTP_SECURE,
+                auth: { user: SMTP_USER, pass: SMTP_PASS }
+              }
+        );
 
         // Send to Customer
         await transporter.sendMail({
-          from: `"${BUSINESS_NAME}" <${GMAIL_USER}>`,
+          from: `"${BUSINESS_NAME}" <${SMTP_USER}>`,
           to: cleanEmail,
           replyTo: SUPPORT_EMAIL,
           subject: `We Have Received Your Travel Inquiry — ${BUSINESS_NAME} [${reference}]`,
@@ -178,7 +190,7 @@ export default async function handler(req: any, res: any) {
 
         // Send to Support Inbox
         await transporter.sendMail({
-          from: `"${BUSINESS_NAME} Inquiry Bot" <${GMAIL_USER}>`,
+          from: `"${BUSINESS_NAME} Operational Desk" <${SMTP_USER}>`,
           to: SUPPORT_EMAIL,
           replyTo: cleanEmail,
           subject: `New Safari Inquiry from ${cleanName} [${reference}]`,
@@ -187,7 +199,7 @@ export default async function handler(req: any, res: any) {
         });
         supportDeliveryStatus = 'DELIVERED';
       } catch (smtpErr: any) {
-        console.warn('[api/inquire] Gmail SMTP dispatch error:', smtpErr?.message);
+        console.warn('[api/inquire] SMTP dispatch error:', smtpErr?.message);
         customerDeliveryStatus = 'SMTP_ERROR';
         supportDeliveryStatus = 'SMTP_ERROR';
       }

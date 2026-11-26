@@ -38,18 +38,25 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
         {/* Top Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 pb-14 border-b border-white/8">
           
-          {/* Brand Column */}
+          {/* Brand Column with Emblem Logo */}
           <div className="lg:col-span-2">
             <button
               onClick={() => onNavigate('/')}
-              className="text-left flex flex-col mb-5 group"
+              className="text-left flex items-center gap-3.5 mb-5 group cursor-pointer"
             >
-              <span className="font-serif text-3xl font-light tracking-[0.2em] uppercase text-[#f6f6f6] group-hover:text-[#B69A68] transition-colors">
-                MOS MOS
-              </span>
-              <span className="font-sans text-[10px] tracking-[0.4em] uppercase text-[#B69A68] font-semibold -mt-1">
-                Safaris
-              </span>
+              <img
+                src="/mossmos-safaris-logo.png"
+                alt="MOS MOS Safaris Emblem"
+                className="w-11 h-11 rounded-full object-cover border border-[#B69A68]/40 shadow-sm"
+              />
+              <div className="flex flex-col">
+                <span className="font-serif text-3xl font-light tracking-[0.2em] uppercase text-[#f6f6f6] group-hover:text-[#B69A68] transition-colors">
+                  MOS MOS
+                </span>
+                <span className="font-sans text-[10px] tracking-[0.4em] uppercase text-[#B69A68] font-semibold -mt-1">
+                  Safaris
+                </span>
+              </div>
             </button>
             <p className="text-sm text-[#D9D0C2]/70 leading-relaxed max-w-sm mb-8 font-light">
               Crafting extraordinary African safaris, primate expeditions, and bespoke global journeys. Rooted in East Africa with deep respect for wildlife, conservation, and discerning travelers.

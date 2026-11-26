@@ -56,29 +56,40 @@ export const Header: React.FC<HeaderProps> = ({
         }`}
       >
         <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 flex items-center justify-between">
-          {/* Brand Wordmark — scales down on scroll (Virgin LE pattern) */}
+          {/* Brand Wordmark & Emblem Logo */}
           <button
             onClick={() => handleNav('/')}
-            className="group text-left flex flex-col focus-visible:outline-2 focus-visible:outline-[#B69A68] transition-all duration-500 cursor-pointer"
+            className="group text-left flex items-center gap-2.5 sm:gap-3 focus-visible:outline-2 focus-visible:outline-[#B69A68] transition-all duration-500 cursor-pointer"
           >
-            <span
-              className={`font-serif font-light tracking-[0.22em] uppercase transition-all duration-500 ${
+            <img
+              src="/mossmos-safaris-logo.png"
+              alt="MOS MOS Safaris Emblem"
+              className={`rounded-full object-cover shrink-0 transition-all duration-500 shadow-sm border border-[#B69A68]/30 ${
                 showTransparent
-                  ? 'text-2xl sm:text-3xl text-white drop-shadow-md group-hover:text-[#B69A68]'
-                  : 'text-xl sm:text-2xl text-[#20221F] group-hover:text-[#B69A68]'
+                  ? 'w-9 h-9 sm:w-11 sm:h-11'
+                  : 'w-8 h-8 sm:w-9 sm:h-9'
               }`}
-            >
-              MOS MOS
-            </span>
-            <span
-              className={`font-sans font-bold uppercase -mt-0.5 transition-all duration-500 ${
-                showTransparent
-                  ? 'text-[10px] sm:text-[11px] tracking-[0.4em] text-[#B69A68] drop-shadow-sm'
-                  : 'text-[9px] sm:text-[10px] tracking-[0.4em] text-[#78634B]'
-              }`}
-            >
-              Safaris
-            </span>
+            />
+            <div className="flex flex-col">
+              <span
+                className={`font-serif font-light tracking-[0.22em] uppercase transition-all duration-500 ${
+                  showTransparent
+                    ? 'text-2xl sm:text-3xl text-white drop-shadow-md group-hover:text-[#B69A68]'
+                    : 'text-xl sm:text-2xl text-[#20221F] group-hover:text-[#B69A68]'
+                }`}
+              >
+                MOS MOS
+              </span>
+              <span
+                className={`font-sans font-bold uppercase -mt-0.5 transition-all duration-500 ${
+                  showTransparent
+                    ? 'text-[10px] sm:text-[11px] tracking-[0.4em] text-[#B69A68] drop-shadow-sm'
+                    : 'text-[9px] sm:text-[10px] tracking-[0.4em] text-[#78634B]'
+                }`}
+              >
+                Safaris
+              </span>
+            </div>
           </button>
 
           {/* Desktop Navigation — Virgin LE minimal inline style */}
@@ -154,6 +165,23 @@ export const Header: React.FC<HeaderProps> = ({
       {/* Mobile Menu Overlay */}
       {isMobileMenuOpen && (
         <div className="fixed inset-0 z-40 bg-[#F7F4ED] pt-24 px-6 md:hidden animate-fade-in overflow-y-auto">
+          {/* Mobile Brand Emblem */}
+          <div className="flex items-center gap-3 pb-5 border-b border-[#D9D0C2] mb-3">
+            <img
+              src="/mossmos-safaris-logo.png"
+              alt="MOS MOS Safaris Emblem"
+              className="w-10 h-10 rounded-full object-cover shadow-sm border border-[#B69A68]/40"
+            />
+            <div className="flex flex-col">
+              <span className="font-serif text-2xl font-light tracking-[0.2em] uppercase text-[#20221F]">
+                MOS MOS
+              </span>
+              <span className="font-sans text-[10px] tracking-[0.4em] uppercase text-[#78634B] font-semibold -mt-1">
+                Safaris
+              </span>
+            </div>
+          </div>
+
           <nav className="flex flex-col gap-1">
             {navLinks.map((link) => {
               const isActive =
