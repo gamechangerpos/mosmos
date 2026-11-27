@@ -56,20 +56,11 @@ export const Header: React.FC<HeaderProps> = ({
         }`}
       >
         <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 flex items-center justify-between">
-          {/* Brand Wordmark & Emblem Logo */}
+          {/* Brand Wordmark (Emblem logo removed from header per brand direction) */}
           <button
             onClick={() => handleNav('/')}
-            className="group text-left flex items-center gap-2.5 sm:gap-3 focus-visible:outline-2 focus-visible:outline-[#B69A68] transition-all duration-500 cursor-pointer"
+            className="group text-left flex items-center focus-visible:outline-2 focus-visible:outline-[#B69A68] transition-all duration-500 cursor-pointer"
           >
-            <img
-              src="/mossmos-safaris-logo.png"
-              alt="MOS MOS Safaris Emblem"
-              className={`rounded-full object-cover shrink-0 transition-all duration-500 shadow-sm border border-[#B69A68]/30 ${
-                showTransparent
-                  ? 'w-9 h-9 sm:w-11 sm:h-11'
-                  : 'w-8 h-8 sm:w-9 sm:h-9'
-              }`}
-            />
             <div className="flex flex-col">
               <span
                 className={`font-serif font-light tracking-[0.22em] uppercase transition-all duration-500 ${

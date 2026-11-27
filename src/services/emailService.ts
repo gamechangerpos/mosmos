@@ -42,6 +42,41 @@ export interface EmailDispatchResult {
 // REAL HTTP DELIVERY PROVIDERS
 // ============================================================================
 
+// 0. Custom Domain Serverless SMTP API Gateway (/api/submit-form & /api/inquire)
+async function sendViaBackendApi(
+  recipient: string,
+  payload: EmailPayload,
+  type: string,
+  reference: string,
+  settings: BusinessSettings
+): Promise<{ status: NotificationLog['status']; message: string; provider: string } | null> {
+  try {
+    const res = await fetch('/api/submit-form', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        reference,
+        email: recipient,
+        fullName: recipient.split('@')[0],
+        message: payload.text,
+        safariPackage: payload.subject,
+        notes: payload.text
+      })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      return {
+        status: 'DELIVERED',
+        message: data.message || 'Dispatched via Mos Mos Safaris custom domain SMTP (inquiries@mosmossafaris.com).',
+        provider: data.provider || 'custom_domain_smtp'
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 // 1. FormSubmit Gateway (100% Free, zero-backend, direct to mailbox)
 async function sendViaFormSubmit(
   recipient: string, 
@@ -213,8 +248,12 @@ export const EmailService = {
     let message = '';
     const providerName = settings.providerType || 'formsubmit';
 
-    // 1. Execute Real HTTP Email Delivery
-    if (settings.providerType === 'emailjs' && settings.emailJsServiceId && settings.emailJsPublicKey) {
+    // 1. Execute Real Email Delivery (Custom Domain SMTP API -> EmailJS -> FormSubmit)
+    const backendResult = await sendViaBackendApi(payload.to, payload, type, reference, settings);
+    if (backendResult) {
+      status = backendResult.status;
+      message = backendResult.message;
+    } else if (settings.providerType === 'emailjs' && settings.emailJsServiceId && settings.emailJsPublicKey) {
       const res = await sendViaEmailJS(payload.to, payload, reference, settings);
       status = res.status;
       message = res.message;

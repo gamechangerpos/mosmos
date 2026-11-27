@@ -149,7 +149,13 @@ export type InquiryStatus =
   | 'Inquiry received'
   | 'Under review'
   | 'Quotation prepared'
-  | 'Deposit pending';
+  | 'Deposit pending'
+  | 'Awaiting supplier confirmation'
+  | 'Awaiting customer approval'
+  | 'Awaiting payment'
+  | 'Confirmed'
+  | 'Completed'
+  | 'Cancelled';
 
 export interface BusinessSettings {
   businessName: string;
@@ -597,4 +603,180 @@ export interface TransportInquiry {
     sentAt?: string;
   };
 }
+
+// ============================================================================
+// SINIT EXECUTIVE CRM & ADMIN TYPES (ADAPTED FOR MOS MOS SAFARIS)
+// ============================================================================
+
+export interface SiteSettings {
+  id?: string;
+  businessName: string;
+  brandName: string;
+  legalCorporateName: string;
+  tagline: string;
+  primaryPhoneUganda: string;
+  secondaryPhoneUganda?: string;
+  canadaPhone?: string;
+  whatsappNumber: string;
+  primaryEmail: string;
+  notificationEmail: string;
+  appointmentNotificationEmail?: string;
+  physicalAddress: string;
+  canadianBase?: string;
+  workingHours: string;
+  consultantName: string;
+  consultantTitle: string;
+  ciccLicenseStatus?: string;
+  heroTitle?: string;
+  heroSubtitle?: string;
+  heroBodyText?: string;
+  boostSlogan?: string;
+  heroImages?: { url: string; caption?: string }[];
+  socialFacebookUrl?: string;
+  socialInstagramUrl?: string;
+  socialLinkedInUrl?: string;
+  mapEmbedQuery?: string;
+  enableNotifications?: boolean;
+  updatedAt?: string;
+}
+
+export type ProgramCategory = 'safari' | 'primate' | 'expedition' | 'flight' | 'transport' | 'luxury' | 'other';
+
+export interface ProgramItem {
+  id: string;
+  category: ProgramCategory | string;
+  type: 'permanent' | 'temporary' | string;
+  name: string;
+  shortDescription: string;
+  fullDescription: string;
+  eligibility: string[];
+  requirements: string[];
+  documents?: string[];
+  imageUrl?: string;
+  isPopular?: boolean;
+  active: boolean;
+  order?: number;
+  updatedAt?: string;
+}
+
+export interface BlogPost {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string;
+  content: string;
+  author: string;
+  category: string;
+  tags: string[];
+  featuredImage?: string;
+  status: 'published' | 'draft';
+  publishedAt?: string;
+  homepageDurationHours?: number;
+  featuredOnHomepage?: boolean;
+  readingTimeMinutes?: number;
+  seoTitle?: string;
+  seoDescription?: string;
+  updatedAt?: string;
+}
+
+export type AppointmentService = 
+  | 'Safari Planning Consultation'
+  | 'Primate & Gorilla Permit Advisory'
+  | 'Bespoke Private Itinerary Design'
+  | 'Group Expedition Consultation'
+  | 'Flight & Bush Charter Assistance';
+
+export type MeetingMethod = 
+  | 'In person (Kampala / Entebbe Desk)'
+  | 'WhatsApp Call'
+  | 'Phone Call'
+  | 'Zoom'
+  | 'Google Meet'
+  | 'Microsoft Teams';
+
+export type AppointmentStatus = 'New' | 'new' | 'Contacted' | 'Confirmed' | 'confirmed' | 'Completed' | 'completed' | 'Cancelled' | 'cancelled';
+
+export interface Appointment {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  countryCode?: string;
+  timeZone?: string;
+  citizenship?: string;
+  currentVisaStatus?: string;
+  service: AppointmentService | string;
+  meetingMethod: MeetingMethod | string;
+  preferredDate: string;
+  preferredTime: string;
+  notes?: string;
+  status: AppointmentStatus;
+  createdAt: string;
+  sourcePage?: string;
+}
+
+export type SubmissionStatus = 'New' | 'new' | 'Read' | 'Contacted' | 'responded' | 'Closed' | 'archived';
+
+export interface ContactSubmission {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  countryCode?: string;
+  citizenship?: string;
+  currentVisaStatus?: string;
+  subject: string;
+  message: string;
+  status: SubmissionStatus;
+  createdAt: string;
+  sourcePage?: string;
+}
+
+export type CustomerType = 'appointment' | 'inquiry' | 'registered' | 'consultation' | 'safari_booking';
+export type CustomerStatus = 'Lead' | 'Active' | 'Pending Review' | 'In Progress' | 'Retained' | 'Completed' | 'Archived';
+
+export interface CustomerRecord {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  type: CustomerType;
+  programOfInterest?: string;
+  preferredDate?: string;
+  preferredTime?: string;
+  meetingMethod?: string;
+  serviceRequested?: string;
+  status: CustomerStatus;
+  notes?: string;
+  source: string;
+  createdAt: string;
+  updatedAt?: string;
+  lastContactedAt?: string;
+  emailSent?: boolean;
+  emailConfirmationDate?: string;
+  inquirySubject?: string;
+  inquiryMessage?: string;
+  details?: Record<string, any>;
+}
+
+export interface EmailLog {
+  id: string;
+  toEmail: string;
+  recipientName: string;
+  subject: string;
+  type: 'appointment_confirmation' | 'inquiry_confirmation' | 'status_update' | 'custom' | string;
+  status: 'sent' | 'queued' | 'delivered';
+  contentSummary: string;
+  bodyHtml?: string;
+  timestamp: string;
+  relatedCustomerId?: string;
+  relatedAppointmentId?: string;
+}
+
+export interface FirebaseHealthStatus {
+  projectId: string;
+  firestoreStatus: 'connected' | 'not-created' | 'permission-denied' | 'unreachable';
+  message: string;
+}
+
 
