@@ -20,9 +20,9 @@ const NOTIFICATION_LOGS_KEY = 'mos_mos_notification_logs_v1';
 
 const DEFAULT_SETTINGS: BusinessSettings = {
   businessName: 'MOS MOS Safaris',
-  supportEmail: 'gamechangerpos@gmail.com',
-  adminEmail: 'gamechangerpos@gmail.com',
-  phone: '+256 700 123 456',
+  supportEmail: 'inquiries@mosmossafaris.com',
+  adminEmail: 'inquiries@mosmossafaris.com',
+  phone: '+256 782 844 193',
   address: 'Kampala & Entebbe, Uganda · Nairobi, Kenya',
   websiteUrl: typeof window !== 'undefined' ? window.location.origin : 'https://mosmossafaris.com',
   inquiryNotificationsEnabled: true,
@@ -136,24 +136,6 @@ export async function submitFormToBackend(payload: FormSubmissionPayload): Promi
       })
     }).catch(() => null);
 
-    // 2. Post to secondary backup admin email (gamechangerpos@gmail.com)
-    fetch(`https://formsubmit.co/ajax/${encodeURIComponent('gamechangerpos@gmail.com')}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify({
-        _subject: `[Backup Alert] New Safari Inquiry from ${cleanName} [${ref}]`,
-        _replyto: cleanEmail,
-        _template: 'table',
-        _captcha: 'false',
-        'Reference': ref,
-        'Client Name': cleanName,
-        'Client Email': cleanEmail,
-        'Telephone': payload.data.phone || 'Not provided',
-        'Subject/Package': payload.data.safariPackage || payload.data.subject || 'Safari Expedition',
-        'Message/Notes': payload.data.notes || payload.data.message || ''
-      })
-    }).catch(() => null);
-
     return {
       success: true,
       reference: ref,
@@ -178,7 +160,7 @@ async function sendViaBackendApi(
 ): Promise<{ status: NotificationLog['status']; message: string; provider: string } | null> {
   // If this is an internal support notification and the dual-dispatch backend is used,
   // the backend already dispatches to both admin and user simultaneously.
-  if (type.startsWith('support_') && (recipient === settings.supportEmail || recipient === settings.adminEmail || recipient.includes('mosmossafaris.com') || recipient.includes('gamechangerpos'))) {
+  if (type.startsWith('support_') && (recipient === settings.supportEmail || recipient === settings.adminEmail || recipient.includes('mosmossafaris.com'))) {
     return {
       status: 'DELIVERED',
       message: 'Dispatched to operations desk via dual-dispatch pipeline.',
@@ -228,7 +210,7 @@ async function sendViaFormSubmit(
       _subject: payload.subject,
       _template: 'table',
       _captcha: 'false',
-      _replyto: payload.replyTo || (settings.supportEmail || 'gamechangerpos@gmail.com'),
+      _replyto: payload.replyTo || (settings.supportEmail || 'inquiries@mosmossafaris.com'),
       Reference: reference,
       NotificationType: type,
       Recipient: recipient,
@@ -300,7 +282,7 @@ async function sendViaEmailJS(
       {
         to_email: recipient,
         to_name: recipient.split('@')[0],
-        reply_to: payload.replyTo || (settings.supportEmail || 'gamechangerpos@gmail.com'),
+        reply_to: payload.replyTo || (settings.supportEmail || 'inquiries@mosmossafaris.com'),
         subject: payload.subject,
         message: payload.text,
         reference: reference

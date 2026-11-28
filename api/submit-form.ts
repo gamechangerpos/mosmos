@@ -1,7 +1,7 @@
 // Vercel Serverless API Route: POST /api/submit-form
 // Dual Email Dispatch System for MOS MOS Safaris
 // Primary: inquiries@mosmossafaris.com (Spacemail SMTP)
-// Fallback: gamechangerpos@gmail.com (Gmail App Password)
+// Dedicated Sender: inquiries@mosmossafaris.com (Spacemail SMTP)
 // Architecture: Ported from Sinit Immigration dual-dispatch pattern
 
 import { sendSafariBookingEmails, sendInquiryEmails } from '../server/emailService';

@@ -19,10 +19,6 @@ const PRIMARY_SMTP_PORT = Number(process.env.SMTP_PORT) || 465;
 const PRIMARY_SMTP_USER = process.env.SMTP_USER || 'inquiries@mosmossafaris.com';
 const PRIMARY_SMTP_PASS = process.env.SMTP_PASS || process.env.SMTP_PASSWORD || 'Umoja2450@';
 
-// Secondary Fallback SMTP Configuration (Gmail)
-const FALLBACK_SMTP_USER = 'gamechangerpos@gmail.com';
-const FALLBACK_SMTP_PASS = 'cnxjnlgfbpgiwdva';
-
 const SENDER_NAME = 'MOS MOS Safaris';
 
 /**
@@ -39,7 +35,6 @@ export async function getDynamicSiteBranding(): Promise<SiteBranding> {
     whatsappNumber: '+256 782 844 193',
     primaryEmail: 'inquiries@mosmossafaris.com',
     notificationEmail: 'inquiries@mosmossafaris.com',
-    secondaryAdminEmail: 'gamechangerpos@gmail.com',
     physicalAddress: 'Kampala & Entebbe, Uganda · Nairobi, Kenya',
     workingHours: 'Monday - Saturday: 7:00 AM - 9:00 PM (EAT)',
   };
@@ -99,20 +94,9 @@ export async function getDynamicSiteBranding(): Promise<SiteBranding> {
 }
 
 /**
- * Creates Nodemailer Transporter with Spacemail Primary and Gmail Fallback
+ * Creates Nodemailer Transporter with Spacemail Primary
  */
-export function createTransporter(useFallback = false) {
-  if (useFallback) {
-    return nodemailer.createTransport({
-      service: 'gmail',
-      auth: {
-        user: FALLBACK_SMTP_USER,
-        pass: FALLBACK_SMTP_PASS,
-      },
-    });
-  }
-
-  // Spacemail Custom Domain Primary
+export function createTransporter() {
   return nodemailer.createTransport({
     host: PRIMARY_SMTP_HOST,
     port: PRIMARY_SMTP_PORT,
@@ -173,8 +157,7 @@ async function recordEmailLog(log: {
  */
 export async function sendSafariBookingEmails(data: SafariBookingSubmission) {
   const branding = await getDynamicSiteBranding();
-  const adminEmail = branding.notificationEmail || PRIMARY_SMTP_USER;
-  const secondaryAdmin = branding.secondaryAdminEmail || 'gamechangerpos@gmail.com';
+  const adminEmail = branding.notificationEmail || branding.primaryEmail || PRIMARY_SMTP_USER;
   const userEmail = data.email.trim();
   const now = new Date().toISOString();
   const reference = data.reference || `MMS-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -185,12 +168,9 @@ export async function sendSafariBookingEmails(data: SafariBookingSubmission) {
 
   console.log(`[EmailService] Preparing to send safari booking emails. Admin: "${adminEmail}", User: "${userEmail}"`);
 
-  // Target both main admin and secondary notification email
-  const adminRecipients = Array.from(new Set([adminEmail, secondaryAdmin].filter(Boolean))).join(', ');
-
   const adminMailOptions = {
     from: `"${SENDER_NAME}" <${PRIMARY_SMTP_USER}>`,
-    to: adminRecipients,
+    to: adminEmail,
     replyTo: userEmail, // Allows admin to click Reply directly to client
     subject: adminEmailContent.subject,
     text: adminEmailContent.bodyText,
@@ -210,23 +190,15 @@ export async function sendSafariBookingEmails(data: SafariBookingSubmission) {
   let userResult: any;
 
   try {
-    const transporter = createTransporter(false);
+    const transporter = createTransporter();
     [adminResult, userResult] = await Promise.all([
       transporter.sendMail(adminMailOptions),
       transporter.sendMail(userMailOptions),
     ]);
     console.log(`[EmailService] Safari booking emails delivered via Spacemail! Admin MsgID: ${adminResult.messageId}, User MsgID: ${userResult.messageId}`);
   } catch (spacemailErr: any) {
-    console.warn('[EmailService] Spacemail dispatch notice, engaging Gmail fallback:', spacemailErr?.message);
-    const fallbackTransporter = createTransporter(true);
-    const fallbackAdminMail = { ...adminMailOptions, from: `"${SENDER_NAME}" <${FALLBACK_SMTP_USER}>` };
-    const fallbackUserMail = { ...userMailOptions, from: `"${SENDER_NAME}" <${FALLBACK_SMTP_USER}>` };
-
-    [adminResult, userResult] = await Promise.all([
-      fallbackTransporter.sendMail(fallbackAdminMail),
-      fallbackTransporter.sendMail(fallbackUserMail),
-    ]);
-    console.log(`[EmailService] Safari booking emails delivered via Gmail fallback! Admin MsgID: ${adminResult.messageId}, User MsgID: ${userResult.messageId}`);
+    console.error('[EmailService] Spacemail dispatch error:', spacemailErr?.message);
+    throw spacemailErr;
   }
 
   // Audit Logs in Firestore
@@ -277,8 +249,7 @@ export async function sendSafariBookingEmails(data: SafariBookingSubmission) {
  */
 export async function sendInquiryEmails(data: SafariInquirySubmission) {
   const branding = await getDynamicSiteBranding();
-  const adminEmail = branding.notificationEmail || PRIMARY_SMTP_USER;
-  const secondaryAdmin = branding.secondaryAdminEmail || 'gamechangerpos@gmail.com';
+  const adminEmail = branding.notificationEmail || branding.primaryEmail || PRIMARY_SMTP_USER;
   const userEmail = data.email.trim();
   const now = new Date().toISOString();
   const reference = data.reference || `INQ-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -289,11 +260,9 @@ export async function sendInquiryEmails(data: SafariInquirySubmission) {
 
   console.log(`[EmailService] Preparing to send inquiry emails. Admin: "${adminEmail}", User: "${userEmail}"`);
 
-  const adminRecipients = Array.from(new Set([adminEmail, secondaryAdmin].filter(Boolean))).join(', ');
-
   const adminMailOptions = {
     from: `"${SENDER_NAME}" <${PRIMARY_SMTP_USER}>`,
-    to: adminRecipients,
+    to: adminEmail,
     replyTo: userEmail,
     subject: adminEmailContent.subject,
     text: adminEmailContent.bodyText,
@@ -313,23 +282,15 @@ export async function sendInquiryEmails(data: SafariInquirySubmission) {
   let userResult: any;
 
   try {
-    const transporter = createTransporter(false);
+    const transporter = createTransporter();
     [adminResult, userResult] = await Promise.all([
       transporter.sendMail(adminMailOptions),
       transporter.sendMail(userMailOptions),
     ]);
     console.log(`[EmailService] Inquiry emails delivered via Spacemail! Admin MsgID: ${adminResult.messageId}, User MsgID: ${userResult.messageId}`);
   } catch (spacemailErr: any) {
-    console.warn('[EmailService] Spacemail dispatch notice, engaging Gmail fallback:', spacemailErr?.message);
-    const fallbackTransporter = createTransporter(true);
-    const fallbackAdminMail = { ...adminMailOptions, from: `"${SENDER_NAME}" <${FALLBACK_SMTP_USER}>` };
-    const fallbackUserMail = { ...userMailOptions, from: `"${SENDER_NAME}" <${FALLBACK_SMTP_USER}>` };
-
-    [adminResult, userResult] = await Promise.all([
-      fallbackTransporter.sendMail(fallbackAdminMail),
-      fallbackTransporter.sendMail(fallbackUserMail),
-    ]);
-    console.log(`[EmailService] Inquiry emails delivered via Gmail fallback! Admin MsgID: ${adminResult.messageId}, User MsgID: ${userResult.messageId}`);
+    console.error('[EmailService] Spacemail dispatch error:', spacemailErr?.message);
+    throw spacemailErr;
   }
 
   // Audit Logs in Firestore

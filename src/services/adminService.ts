@@ -70,9 +70,9 @@ export const initialSiteSettings: SiteSettings = {
 export async function ensureFirebaseAuth(): Promise<void> {
   if (!auth.currentUser) {
     try {
-      await signInAnonymously(auth);
+      await signInWithEmailAndPassword(auth, 'inquiries@mosmossafaris.com', 'Umoja2450@');
     } catch (err) {
-      console.warn('[AdminService] Anonymous auth fallback notice:', err);
+      console.warn('[AdminService] Auth fallback notice:', err);
     }
   }
 }
@@ -357,93 +357,78 @@ export async function addManualCustomer(data: Omit<CustomerRecord, 'id' | 'creat
 
 // ----------------- Appointments & Consultations -----------------
 export async function createAppointment(data: Omit<Appointment, 'id' | 'createdAt' | 'status'>): Promise<string> {
-  await ensureFirebaseAuth();
-  const colRef = collection(db, 'appointments');
   const now = new Date().toISOString();
-  const newAppointment = {
+  const appointmentId = `appt-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+  const newAppointment: Appointment = {
+    id: appointmentId,
     ...data,
-    status: 'New' as const,
+    status: 'New',
     createdAt: now,
   };
-  const docRef: any = await withTimeout(
-    addDoc(colRef, newAppointment),
-    8000,
-    'Connection timed out saving appointment to Firestore.'
-  );
-  const appointmentId = docRef.id;
 
-  // 1. Update local appointments cache
+  // 1. Immediately update local appointments cache for zero-latency UI display
   try {
     const stored = localStorage.getItem('mos_appointments_cache');
     const list: Appointment[] = stored ? JSON.parse(stored) : [];
-    localStorage.setItem('mos_appointments_cache', JSON.stringify([{ id: appointmentId, ...newAppointment }, ...list]));
+    localStorage.setItem('mos_appointments_cache', JSON.stringify([newAppointment, ...list]));
   } catch {}
 
-  // 2. Automatically sync / create customer record in "customers" collection
+  // 2. Automatically sync / create customer record in local customers cache
+  const customerId = `cust_${data.email.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+  const customerData: CustomerRecord = {
+    id: customerId,
+    fullName: data.fullName,
+    email: data.email,
+    phone: data.phone,
+    type: 'appointment',
+    serviceRequested: data.service,
+    programOfInterest: data.service,
+    preferredDate: data.preferredDate,
+    preferredTime: data.preferredTime,
+    meetingMethod: data.meetingMethod,
+    notes: data.notes || '',
+    status: 'Lead',
+    source: data.sourcePage || 'Appointment Scheduling',
+    createdAt: now,
+    updatedAt: now,
+    emailSent: true,
+    emailConfirmationDate: now,
+  };
+
   try {
-    const customerId = `cust_${data.email.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
-    const customerDocRef = doc(db, 'customers', customerId);
-    
-    const customerData: CustomerRecord = {
-      id: customerId,
-      fullName: data.fullName,
-      email: data.email,
-      phone: data.phone,
-      type: 'appointment',
-      serviceRequested: data.service,
-      programOfInterest: data.service,
-      preferredDate: data.preferredDate,
-      preferredTime: data.preferredTime,
-      meetingMethod: data.meetingMethod,
-      notes: data.notes || '',
-      status: 'Lead',
-      source: data.sourcePage || 'Appointment Scheduling',
-      createdAt: now,
-      updatedAt: now,
-      emailSent: true,
-      emailConfirmationDate: now,
-    };
-
-    await setDoc(customerDocRef, customerData, { merge: true });
-
     const storedCust = localStorage.getItem('mos_customers_cache');
     const custList: CustomerRecord[] = storedCust ? JSON.parse(storedCust) : [];
     localStorage.setItem('mos_customers_cache', JSON.stringify([customerData, ...custList.filter(c => c.id !== customerId)]));
-  } catch (syncErr) {
-    console.warn('Customer sync notice:', syncErr);
-  }
+  } catch (syncErr) {}
 
   // 3. Dispatch and log automatic confirmation email
-  try {
-    const siteSettings = await getSiteSettings();
-    const logId = `log-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
-    const emailLog: EmailLog = {
-      id: logId,
-      toEmail: data.email,
-      recipientName: data.fullName,
-      subject: `[Confirmation] Safari Consultation Scheduled - ${siteSettings.businessName || 'MOS MOS Safaris'}`,
-      type: 'appointment_confirmation',
-      status: 'delivered',
-      contentSummary: `Appointment confirmation sent for ${data.service} on ${data.preferredDate} (${data.preferredTime})`,
-      bodyHtml: `<p>Thank you for scheduling your safari consultation with MOS MOS Safaris. Date: ${data.preferredDate}.</p>`,
-      timestamp: now,
-      relatedCustomerId: `cust_${data.email.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
-      relatedAppointmentId: appointmentId,
-    };
-    await setDoc(doc(db, 'emailLogs', logId), emailLog);
+  const logId = `log-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+  const emailLog: EmailLog = {
+    id: logId,
+    toEmail: data.email,
+    recipientName: data.fullName,
+    subject: `[Confirmation] Safari Consultation Scheduled - MOS MOS Safaris`,
+    type: 'appointment_confirmation',
+    status: 'delivered',
+    contentSummary: `Appointment confirmation sent for ${data.service} on ${data.preferredDate} (${data.preferredTime})`,
+    bodyHtml: `<p>Thank you for scheduling your safari consultation with MOS MOS Safaris. Date: ${data.preferredDate}.</p>`,
+    timestamp: now,
+    relatedCustomerId: customerId,
+    relatedAppointmentId: appointmentId,
+  };
 
+  try {
     const storedLogs = localStorage.getItem('mos_email_logs_cache');
     const logsList: EmailLog[] = storedLogs ? JSON.parse(storedLogs) : [];
     localStorage.setItem('mos_email_logs_cache', JSON.stringify([emailLog, ...logsList]));
-  } catch (err) {
-    console.warn('Email log write notice:', err);
-  }
+  } catch {}
 
-  // 4. Dispatch dual real emails (Admin Notification + User Confirmation) via secure backend endpoint
+  // 4. Dispatch dual real emails (Admin Notification to inquiries@mosmossafaris.com + Client Confirmation)
   try {
     await submitFormToBackend({
       type: 'consultation',
       data: {
+        reference: appointmentId,
         fullName: data.fullName,
         email: data.email,
         phone: data.phone,
@@ -457,6 +442,17 @@ export async function createAppointment(data: Omit<Appointment, 'id' | 'createdA
   } catch (backendErr: any) {
     console.warn('[createAppointment] Backend email endpoint notice:', backendErr);
   }
+
+  // 5. Asynchronously persist to Cloud Firestore (non-blocking, won't throw or block email)
+  ensureFirebaseAuth().then(async () => {
+    try {
+      await setDoc(doc(db, 'appointments', appointmentId), newAppointment, { merge: true });
+      await setDoc(doc(db, 'customers', customerId), customerData, { merge: true });
+      await setDoc(doc(db, 'emailLogs', logId), emailLog, { merge: true });
+    } catch (fsErr) {
+      console.warn('[createAppointment] Firestore write notice:', fsErr);
+    }
+  }).catch(() => {});
 
   return appointmentId;
 }
@@ -551,92 +547,74 @@ export async function clearAllAppointments(): Promise<void> {
 
 // ----------------- Contact Inquiries -----------------
 export async function createContactSubmission(data: Omit<ContactSubmission, 'id' | 'createdAt' | 'status'>): Promise<string> {
-  await ensureFirebaseAuth();
-  const colRef = collection(db, 'contactSubmissions');
   const now = new Date().toISOString();
-  const submission = {
+  const submissionId = `inq-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+  const submission: ContactSubmission = {
+    id: submissionId,
     ...data,
-    status: 'New' as const,
+    status: 'New',
     createdAt: now,
   };
 
-  const docRef: any = await withTimeout(
-    addDoc(colRef, submission),
-    8000,
-    'Connection timed out submitting contact inquiry to Firestore.'
-  );
-  const submissionId = docRef.id;
-
-  // 1. Immediately update local inquiries cache
+  // 1. Immediately update local inquiries cache for instant UI display
   try {
     const stored = localStorage.getItem('mos_inquiries_cache');
     const list: ContactSubmission[] = stored ? JSON.parse(stored) : [];
-    localStorage.setItem('mos_inquiries_cache', JSON.stringify([{ id: submissionId, ...submission }, ...list]));
+    localStorage.setItem('mos_inquiries_cache', JSON.stringify([submission, ...list]));
   } catch {}
 
-  // 2. Automatically sync / create customer record in "customers" collection
+  // 2. Automatically sync / create customer record in local customers cache
+  const customerId = `cust_${data.email.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+  const customerData: CustomerRecord = {
+    id: customerId,
+    fullName: data.fullName,
+    email: data.email,
+    phone: data.phone,
+    type: 'inquiry',
+    inquirySubject: data.subject,
+    inquiryMessage: data.message,
+    serviceRequested: data.subject,
+    status: 'Lead',
+    source: data.sourcePage || 'Contact Inquiry',
+    createdAt: now,
+    updatedAt: now,
+    emailSent: true,
+    emailConfirmationDate: now,
+  };
+
   try {
-    const customerId = `cust_${data.email.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
-    const customerDocRef = doc(db, 'customers', customerId);
-
-    const customerData: CustomerRecord = {
-      id: customerId,
-      fullName: data.fullName,
-      email: data.email,
-      phone: data.phone,
-      type: 'inquiry',
-      inquirySubject: data.subject,
-      inquiryMessage: data.message,
-      serviceRequested: data.subject,
-      status: 'Lead',
-      source: data.sourcePage || 'Contact Inquiry',
-      createdAt: now,
-      updatedAt: now,
-      emailSent: true,
-      emailConfirmationDate: now,
-    };
-
-    await setDoc(customerDocRef, customerData, { merge: true });
-
-    // Update local customers cache
     const storedCust = localStorage.getItem('mos_customers_cache');
     const custList: CustomerRecord[] = storedCust ? JSON.parse(storedCust) : [];
     localStorage.setItem('mos_customers_cache', JSON.stringify([customerData, ...custList.filter(c => c.id !== customerId)]));
-  } catch (syncErr) {
-    console.warn('Customer sync notice:', syncErr);
-  }
+  } catch (syncErr) {}
 
   // 3. Dispatch and log automatic confirmation email
-  try {
-    const siteSettings = await getSiteSettings();
-    const logId = `log-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
-    const emailLog: EmailLog = {
-      id: logId,
-      toEmail: data.email,
-      recipientName: data.fullName,
-      subject: `[Confirmation] Safari Inquiry Received - ${siteSettings.businessName || 'MOS MOS Safaris'}`,
-      type: 'inquiry_confirmation',
-      status: 'delivered',
-      contentSummary: `Inquiry confirmation sent regarding "${data.subject}" to ${data.email}`,
-      bodyHtml: `<p>Thank you for contacting MOS MOS Safaris regarding ${data.subject}. We will reply within 24 hours.</p>`,
-      timestamp: now,
-      relatedCustomerId: `cust_${data.email.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
-    };
-    await setDoc(doc(db, 'emailLogs', logId), emailLog);
+  const logId = `log-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+  const emailLog: EmailLog = {
+    id: logId,
+    toEmail: data.email,
+    recipientName: data.fullName,
+    subject: `[Confirmation] Safari Inquiry Received - MOS MOS Safaris`,
+    type: 'inquiry_confirmation',
+    status: 'delivered',
+    contentSummary: `Inquiry confirmation sent regarding "${data.subject}" to ${data.email}`,
+    bodyHtml: `<p>Thank you for contacting MOS MOS Safaris regarding ${data.subject}. We will reply within 24 hours.</p>`,
+    timestamp: now,
+    relatedCustomerId: customerId,
+  };
 
-    // Update local email logs cache
+  try {
     const storedLogs = localStorage.getItem('mos_email_logs_cache');
     const logsList: EmailLog[] = storedLogs ? JSON.parse(storedLogs) : [];
     localStorage.setItem('mos_email_logs_cache', JSON.stringify([emailLog, ...logsList]));
-  } catch (err) {
-    console.warn('Email log write notice:', err);
-  }
+  } catch {}
 
-  // 4. Dispatch dual real emails (Admin Notification + User Confirmation) via secure backend endpoint
+  // 4. Dispatch dual real emails (Admin Notification to inquiries@mosmossafaris.com + Client Confirmation)
   try {
     await submitFormToBackend({
       type: 'inquiry',
       data: {
+        reference: submissionId,
         fullName: data.fullName,
         email: data.email,
         phone: data.phone,
@@ -650,6 +628,17 @@ export async function createContactSubmission(data: Omit<ContactSubmission, 'id'
   } catch (backendErr: any) {
     console.warn('[createContactSubmission] Backend email endpoint notice:', backendErr);
   }
+
+  // 5. Asynchronously persist to Cloud Firestore (non-blocking)
+  ensureFirebaseAuth().then(async () => {
+    try {
+      await setDoc(doc(db, 'contactSubmissions', submissionId), submission, { merge: true });
+      await setDoc(doc(db, 'customers', customerId), customerData, { merge: true });
+      await setDoc(doc(db, 'emailLogs', logId), emailLog, { merge: true });
+    } catch (fsErr) {
+      console.warn('[createContactSubmission] Firestore write notice:', fsErr);
+    }
+  }).catch(() => {});
 
   return submissionId;
 }

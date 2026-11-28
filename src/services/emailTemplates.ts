@@ -11,7 +11,7 @@ export interface EmailPayload {
 // Brand helper wrapper for luxury responsive HTML email
 function wrapHtmlEmail(title: string, contentHtml: string, settings: BusinessSettings): string {
   const businessName = settings.businessName || 'MOS MOS Safaris';
-  const supportEmail = settings.supportEmail || 'gamechangerpos@gmail.com';
+  const supportEmail = settings.supportEmail || 'inquiries@mosmossafaris.com';
   const websiteUrl = settings.websiteUrl || 'https://mosmossafaris.com';
   const year = new Date().getFullYear();
 
@@ -74,7 +74,7 @@ export const EmailTemplates = {
   // ============================================================================
   customerInquiry(inquiry: TripInquiry, settings: BusinessSettings): EmailPayload {
     const businessName = settings.businessName || 'MOS MOS Safaris';
-    const supportEmail = settings.supportEmail || 'gamechangerpos@gmail.com';
+    const supportEmail = settings.supportEmail || 'inquiries@mosmossafaris.com';
     const destinationStr = inquiry.destinations && inquiry.destinations.length > 0
       ? inquiry.destinations.join(', ')
       : 'East African Safari';
@@ -161,7 +161,7 @@ ${supportEmail}`;
   // ============================================================================
   supportInquiry(inquiry: TripInquiry, settings: BusinessSettings, customerId?: string): EmailPayload {
     const businessName = settings.businessName || 'MOS MOS Safaris';
-    const supportEmail = settings.supportEmail || 'gamechangerpos@gmail.com';
+    const supportEmail = settings.supportEmail || 'inquiries@mosmossafaris.com';
     const websiteUrl = settings.websiteUrl || 'https://mosmossafaris.com';
     const adminUrl = `${websiteUrl}/admin`;
 
@@ -263,7 +263,7 @@ ${adminUrl}
   // ============================================================================
   customerBooking(booking: TourBookingInquiry, settings: BusinessSettings, extra?: { destination?: string; experience?: string; duration?: string }): EmailPayload {
     const businessName = settings.businessName || 'MOS MOS Safaris';
-    const supportEmail = settings.supportEmail || 'gamechangerpos@gmail.com';
+    const supportEmail = settings.supportEmail || 'inquiries@mosmossafaris.com';
 
     const subject = `Your Travel Booking Request Has Been Received — ${businessName}`;
 
@@ -385,7 +385,7 @@ ${supportEmail}`;
   // ============================================================================
   supportBooking(booking: TourBookingInquiry, settings: BusinessSettings, customerId?: string, extra?: { destination?: string }): EmailPayload {
     const businessName = settings.businessName || 'MOS MOS Safaris';
-    const supportEmail = settings.supportEmail || 'gamechangerpos@gmail.com';
+    const supportEmail = settings.supportEmail || 'inquiries@mosmossafaris.com';
     const websiteUrl = settings.websiteUrl || 'https://mosmossafaris.com';
     const adminUrl = `${websiteUrl}/admin`;
 
@@ -493,7 +493,7 @@ ${adminUrl}
   // ============================================================================
   statusUpdate(inquiry: TripInquiry, oldStatus: InquiryStatus, newStatus: InquiryStatus, settings: BusinessSettings, adminMessage?: string): EmailPayload {
     const businessName = settings.businessName || 'MOS MOS Safaris';
-    const supportEmail = settings.supportEmail || 'gamechangerpos@gmail.com';
+    const supportEmail = settings.supportEmail || 'inquiries@mosmossafaris.com';
     const websiteUrl = settings.websiteUrl || 'https://mosmossafaris.com';
     const trackerUrl = `${websiteUrl}/booking/${inquiry.reference}`;
 

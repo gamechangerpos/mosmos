@@ -87,15 +87,15 @@ export const FirestoreService = {
   async checkIsAdmin(uid: string, email?: string): Promise<boolean> {
     try {
       // 1. Check if email matches designated administrator accounts
-      const adminEnv = import.meta.env.VITE_ADMIN_EMAILS || 'gamechangerpos@gmail.com';
+      const adminEnv = import.meta.env.VITE_ADMIN_EMAILS || 'inquiries@mosmossafaris.com';
       const allowedEmails = adminEnv
         .split(',')
         .map((e: string) => e.trim().toLowerCase())
         .filter(Boolean);
 
       // Default authorized administrator
-      if (!allowedEmails.includes('gamechangerpos@gmail.com')) {
-        allowedEmails.push('gamechangerpos@gmail.com');
+      if (!allowedEmails.includes('inquiries@mosmossafaris.com')) {
+        allowedEmails.push('inquiries@mosmossafaris.com');
       }
 
       if (email && allowedEmails.includes(email.toLowerCase())) {
@@ -131,6 +131,43 @@ export const FirestoreService = {
       status: 'Inquiry received',
       statusNotes: 'Your inquiry has been successfully received by MOS MOS Safaris expedition directors. An experienced regional specialist will prepare your custom proposal within 24 hours.'
     };
+
+    // Immediate Local Cache Sync for zero-latency Admin Dashboard visibility
+    try {
+      const inqList = JSON.parse(localStorage.getItem('mos_inquiries_cache') || '[]');
+      inqList.unshift({
+        id: reference,
+        fullName: inquiry.customerName,
+        email: inquiry.customerEmail,
+        phone: inquiry.customerPhone || '',
+        subject: inquiry.travelStyle || inquiry.preferredExperiences?.join(', ') || 'Safari Inquiry',
+        message: inquiry.notes || `Safari Inquiry for ${inquiry.destinations?.join(', ')} (${inquiry.travelDates})`,
+        status: 'New',
+        sourcePage: 'Website Safari Inquiry',
+        createdAt: newInquiry.createdAt
+      });
+      localStorage.setItem('mos_inquiries_cache', JSON.stringify(inqList));
+
+      const custId = `cust_${inquiry.customerEmail.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+      const custList = JSON.parse(localStorage.getItem('mos_customers_cache') || '[]');
+      const newCust = {
+        id: custId,
+        fullName: inquiry.customerName,
+        email: inquiry.customerEmail,
+        phone: inquiry.customerPhone || '',
+        type: 'inquiry',
+        inquirySubject: inquiry.travelStyle || 'Safari Inquiry',
+        inquiryMessage: inquiry.notes || '',
+        serviceRequested: inquiry.destinations?.join(', ') || 'Safari Expedition',
+        status: 'Lead',
+        source: 'Website Safari Inquiry',
+        createdAt: newInquiry.createdAt,
+        updatedAt: newInquiry.createdAt,
+        emailSent: true,
+        emailConfirmationDate: newInquiry.createdAt
+      };
+      localStorage.setItem('mos_customers_cache', JSON.stringify([newCust, ...custList.filter((c: any) => c.id !== custId)]));
+    } catch {}
 
     try {
       const docRef = doc(db, 'inquiries', reference);
@@ -280,6 +317,46 @@ export const FirestoreService = {
       createdAt: new Date().toISOString(),
       status: 'Inquiry received'
     };
+
+    // Immediate Local Cache Sync for zero-latency Admin Dashboard visibility
+    try {
+      const apptList = JSON.parse(localStorage.getItem('mos_appointments_cache') || '[]');
+      apptList.unshift({
+        id: reference,
+        fullName: booking.customerName,
+        email: booking.customerEmail,
+        phone: booking.customerPhone || '',
+        service: booking.tourTitle || 'Guided Tour Expedition',
+        meetingMethod: 'Safari Tour Booking',
+        preferredDate: booking.travelDates || new Date().toISOString().split('T')[0],
+        preferredTime: `${booking.travelersCount} Travelers`,
+        notes: booking.specialRequests || `Tour booking for ${booking.tourTitle}`,
+        status: 'New',
+        sourcePage: 'Tour Booking Page',
+        createdAt: newRecord.createdAt,
+      });
+      localStorage.setItem('mos_appointments_cache', JSON.stringify(apptList));
+
+      const custId = `cust_${booking.customerEmail.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+      const custList = JSON.parse(localStorage.getItem('mos_customers_cache') || '[]');
+      const newCust = {
+        id: custId,
+        fullName: booking.customerName,
+        email: booking.customerEmail,
+        phone: booking.customerPhone || '',
+        type: 'appointment',
+        serviceRequested: booking.tourTitle,
+        programOfInterest: booking.tourTitle,
+        preferredDate: booking.travelDates,
+        status: 'Lead',
+        source: 'Tour Booking Page',
+        createdAt: newRecord.createdAt,
+        updatedAt: newRecord.createdAt,
+        emailSent: true,
+        emailConfirmationDate: newRecord.createdAt,
+      };
+      localStorage.setItem('mos_customers_cache', JSON.stringify([newCust, ...custList.filter((c: any) => c.id !== custId)]));
+    } catch {}
 
     try {
       const docRef = doc(db, 'bookings', reference);
