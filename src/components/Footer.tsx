@@ -291,6 +291,10 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             <button onClick={() => onNavigate('/cancellation-policy')} className="hover:text-[#B69A68] transition-colors">
               Cancellation & Permits
             </button>
+            <span className="text-[#D9D0C2]/20">·</span>
+            <button onClick={() => onNavigate('/admin')} className="hover:text-[#B69A68] transition-colors">
+              Staff Portal
+            </button>
           </div>
         </div>
       </div>
