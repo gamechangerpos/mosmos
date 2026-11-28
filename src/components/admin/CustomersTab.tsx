@@ -49,15 +49,18 @@ import {
 
 interface CustomersTabProps {
   customers: CustomerRecord[];
-  settings: SiteSettings;
+  settings?: SiteSettings;
   showToast: (type: 'success' | 'error' | 'info' | 'warning', title: string, message?: string) => void;
 }
 
-export const CustomersTab: React.FC<CustomersTabProps> = ({ customers, settings, showToast }) => {
+export const CustomersTab: React.FC<CustomersTabProps> = ({ customers = [], settings = {} as SiteSettings, showToast }) => {
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [typeFilter, setTypeFilter] = useState<string>('all');
   
+  // Ensure safe array
+  const safeCustomers = Array.isArray(customers) ? customers : [];
+
   // Selected Customer for Details Modal
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerRecord | null>(null);
   
@@ -94,27 +97,37 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({ customers, settings,
   const [customEmailNote, setCustomEmailNote] = useState<string>('');
   const [isSendingEmail, setIsSendingEmail] = useState<boolean>(false);
 
-  // Filtered list
-  const filteredCustomers = customers.filter((cust) => {
-    const matchesSearch = 
-      cust.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      cust.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      cust.phone.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (cust.serviceRequested || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (cust.notes || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (cust.inquirySubject || '').toLowerCase().includes(searchTerm.toLowerCase());
+  // Filtered list with 100% null/undefined safety
+  const filteredCustomers = safeCustomers.filter((cust) => {
+    if (!cust) return false;
+    const name = String(cust.fullName || '').toLowerCase();
+    const email = String(cust.email || '').toLowerCase();
+    const phone = String(cust.phone || '').toLowerCase();
+    const service = String(cust.serviceRequested || cust.programOfInterest || '').toLowerCase();
+    const notes = String(cust.notes || '').toLowerCase();
+    const subject = String(cust.inquirySubject || '').toLowerCase();
+    const search = searchTerm.trim().toLowerCase();
 
-    const matchesStatus = statusFilter === 'all' || cust.status.toLowerCase() === statusFilter.toLowerCase();
+    const matchesSearch = !search || 
+      name.includes(search) ||
+      email.includes(search) ||
+      phone.includes(search) ||
+      service.includes(search) ||
+      notes.includes(search) ||
+      subject.includes(search);
+
+    const custStatus = String(cust.status || 'Lead').toLowerCase();
+    const matchesStatus = statusFilter === 'all' || custStatus === statusFilter.toLowerCase();
     const matchesType = typeFilter === 'all' || cust.type === typeFilter;
 
     return matchesSearch && matchesStatus && matchesType;
   });
 
   // KPI Metrics
-  const totalCount = customers.length;
-  const activeCount = customers.filter(c => ['Active', 'In Progress', 'Retained'].includes(c.status)).length;
-  const appointmentCount = customers.filter(c => c.type === 'appointment').length;
-  const emailDispatchedCount = customers.filter(c => c.emailSent === true).length;
+  const totalCount = safeCustomers.length;
+  const activeCount = safeCustomers.filter(c => c && ['Active', 'In Progress', 'Retained'].includes(c.status || '')).length;
+  const appointmentCount = safeCustomers.filter(c => c && c.type === 'appointment').length;
+  const emailDispatchedCount = safeCustomers.filter(c => c && c.emailSent === true).length;
 
   const handleClearAllData = async () => {
     if (customers.length === 0) {
@@ -389,30 +402,34 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({ customers, settings,
               </thead>
               <tbody className="divide-y divide-[#F1F5F9]">
                 {filteredCustomers.map((cust) => {
-                  const digits = (cust.phone || '').replace(/\D/g, '');
+                  const digits = String(cust?.phone || '').replace(/\D/g, '');
+                  const displayName = cust?.fullName || 'Anonymous Guest';
+                  const initial = (displayName.trim().charAt(0) || 'G').toUpperCase();
+                  const registeredDate = cust?.createdAt ? new Date(cust.createdAt).toLocaleDateString() : 'Recent';
+
                   return (
-                    <tr key={cust.id} className="hover:bg-[#F8FAFC] transition-colors">
+                    <tr key={cust.id || `cust-${Math.random()}`} className="hover:bg-[#F8FAFC] transition-colors">
                       <td className="py-3.5 px-4 font-bold text-[#0F2744]">
                         <div className="flex items-center gap-2">
                           <div className="w-7 h-7 rounded-full bg-[#0F2744] text-[#D97706] text-xs font-bold flex items-center justify-center shrink-0">
-                            {cust.fullName.charAt(0).toUpperCase()}
+                            {initial}
                           </div>
-                          <span>{cust.fullName}</span>
+                          <span>{displayName}</span>
                         </div>
                       </td>
                       <td className="py-3.5 px-4 text-[#64748B]">
-                        <div><a href={`mailto:${cust.email}`} className="text-[#0F2744] hover:underline font-medium">{cust.email}</a></div>
-                        <div className="text-[11px] text-[#64748B]">{cust.phone || 'No phone'}</div>
+                        <div><a href={`mailto:${cust?.email || ''}`} className="text-[#0F2744] hover:underline font-medium">{cust?.email || 'No email provided'}</a></div>
+                        <div className="text-[11px] text-[#64748B]">{cust?.phone || 'No phone'}</div>
                       </td>
                       <td className="py-3.5 px-4">
                         <span className="font-medium text-[#0F2744]">
                           {cust.serviceRequested || cust.programOfInterest || cust.inquirySubject || 'Safari Inquiry'}
                         </span>
-                        <div className="text-[10px] text-[#64748B] uppercase">{cust.type}</div>
+                        <div className="text-[10px] text-[#64748B] uppercase">{cust.type || 'inquiry'}</div>
                       </td>
                       <td className="py-3.5 px-4">
                         <select
-                          value={cust.status}
+                          value={cust.status || 'Lead'}
                           onChange={async (e) => {
                             const newStatus = e.target.value as CustomerStatus;
                             try {
@@ -434,7 +451,7 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({ customers, settings,
                         </select>
                       </td>
                       <td className="py-3.5 px-4 text-[#64748B] text-[11px]">
-                        {new Date(cust.createdAt).toLocaleDateString()}
+                        {registeredDate}
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
@@ -471,7 +488,7 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({ customers, settings,
 
                           {/* Delete button */}
                           <button
-                            onClick={() => handleDeleteCustomer(cust.id, cust.fullName)}
+                            onClick={() => handleDeleteCustomer(cust.id, displayName)}
                             className="p-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition-colors"
                             title="Delete Client"
                           >
@@ -495,11 +512,11 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({ customers, settings,
             <div className="p-6 bg-[#0F2744] text-white flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-[#1E3A5F] text-[#D97706] font-bold text-base flex items-center justify-center">
-                  {selectedCustomer.fullName.charAt(0).toUpperCase()}
+                  {((selectedCustomer.fullName || 'Guest').trim().charAt(0) || 'G').toUpperCase()}
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-white">{selectedCustomer.fullName}</h3>
-                  <p className="text-xs text-[#94A3B8]">{selectedCustomer.email} • {selectedCustomer.phone}</p>
+                  <h3 className="text-base font-bold text-white">{selectedCustomer.fullName || 'Anonymous Client'}</h3>
+                  <p className="text-xs text-[#94A3B8]">{selectedCustomer.email || 'No email'} • {selectedCustomer.phone || 'No phone'}</p>
                 </div>
               </div>
               <button
@@ -729,9 +746,9 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({ customers, settings,
 
             <div className="p-6 space-y-4 text-xs">
               <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-1">
-                <div><strong>Recipient:</strong> {emailPreviewCustomer.fullName} &lt;{emailPreviewCustomer.email}&gt;</div>
-                <div><strong>From:</strong> {settings.brandName || 'MOS MOS Safaris'} &lt;{settings.primaryEmail || 'inquiries@mosmossafaris.com'}&gt;</div>
-                <div><strong>Subject:</strong> Safari Expedition Confirmation & Travel Details — {settings.businessName}</div>
+                <div><strong>Recipient:</strong> {emailPreviewCustomer.fullName || 'Valued Guest'} &lt;{emailPreviewCustomer.email || 'No email'}&gt;</div>
+                <div><strong>From:</strong> {settings?.brandName || settings?.businessName || 'MOS MOS Safaris'} &lt;{settings?.primaryEmail || 'inquiries@mosmossafaris.com'}&gt;</div>
+                <div><strong>Subject:</strong> Safari Expedition Confirmation & Travel Details — {settings?.businessName || 'MOS MOS Safaris'}</div>
               </div>
 
               <div>

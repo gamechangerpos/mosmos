@@ -937,11 +937,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigateHome, 
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div>
                           <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded mr-2 ${
-                            appt.status === 'new'
+                            String(appt.status || 'new').toLowerCase() === 'new'
                               ? 'bg-[#FEF3C7] text-[#92400E]'
-                              : appt.status === 'confirmed'
+                              : String(appt.status || '').toLowerCase() === 'confirmed'
                               ? 'bg-[#D1FAE5] text-[#065F46]'
-                              : appt.status === 'completed'
+                              : String(appt.status || '').toLowerCase() === 'completed'
                               ? 'bg-[#DBEAFE] text-[#1E40AF]'
                               : 'bg-[#FEE2E2] text-[#991B1B]'
                           }`}>
@@ -1032,9 +1032,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigateHome, 
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${
-                          inq.status === 'new'
+                          String(inq.status || 'new').toLowerCase() === 'new'
                             ? 'bg-[#D1FAE5] text-[#065F46]'
-                            : inq.status === 'responded'
+                            : String(inq.status || '').toLowerCase() === 'responded'
                             ? 'bg-[#DBEAFE] text-[#1E40AF]'
                             : 'bg-[#E2E8F0] text-[#475569]'
                         }`}>

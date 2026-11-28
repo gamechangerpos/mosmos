@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ACCOMMODATIONS } from '../data/staysData';
 import { StorageService } from '../services/storageService';
+import { createAppointment } from '../services/adminService';
 import { ReviewListWidget } from '../components/reviews/ReviewListWidget';
 import { WishlistButton } from '../components/common/WishlistButton';
 import { ArrowLeft, MapPin, CheckCircle2, Clock, Users, BedDouble, Send, Check } from 'lucide-react';
@@ -44,6 +45,21 @@ export const StayDetailPage: React.FC<StayDetailPageProps> = ({ slug, onNavigate
     if (!formData.name || !formData.email) return;
 
     setIsSubmitting(true);
+
+    // 1. Write to admin-visible Firestore collections (appointments + customers + emailLogs + dual email dispatch)
+    createAppointment({
+      fullName: formData.name.trim(),
+      email: formData.email.trim(),
+      phone: formData.phone.trim() || '',
+      service: `Stay: ${stay.name} (${stay.destination})`,
+      meetingMethod: 'Website Stay Booking',
+      preferredDate: `${formData.checkIn || 'TBD'} to ${formData.checkOut || 'TBD'}`,
+      preferredTime: `${formData.guests} Guests · ${formData.roomType}`,
+      notes: `Accommodation request for ${stay.name}. Room: ${formData.roomType}. Notes: ${formData.notes}`,
+      sourcePage: 'Stay Detail Page',
+    }).catch((err) => console.warn('[StayDetailPage] Admin sync notice:', err));
+
+    // 2. Legacy StorageService (localStorage + inquiries collection + email triggers)
     setTimeout(() => {
       const record = StorageService.saveTripInquiry({
         customerName: formData.name,

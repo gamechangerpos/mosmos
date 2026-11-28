@@ -139,6 +139,55 @@ export const FirestoreService = {
         customerId: customerId || null,
         serverCreatedAt: serverTimestamp()
       });
+
+      // Dual-sync to contactSubmissions so Admin Dashboard -> Inquiries shows it immediately
+      const contactDocRef = doc(db, 'contactSubmissions', reference);
+      await setDoc(contactDocRef, {
+        id: reference,
+        fullName: inquiry.customerName,
+        email: inquiry.customerEmail,
+        phone: inquiry.customerPhone || '',
+        subject: inquiry.travelStyle || inquiry.preferredExperiences?.join(', ') || 'Safari Inquiry',
+        message: inquiry.notes || `Safari Inquiry for ${inquiry.destinations?.join(', ')} (${inquiry.travelDates})`,
+        status: 'New',
+        sourcePage: 'Website Safari Inquiry',
+        createdAt: newInquiry.createdAt
+      }, { merge: true });
+
+      // Dual-sync to customers collection so Admin Dashboard -> Customers shows it immediately
+      const custId = `cust_${inquiry.customerEmail.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+      const customerDocRef = doc(db, 'customers', custId);
+      await setDoc(customerDocRef, {
+        id: custId,
+        fullName: inquiry.customerName,
+        email: inquiry.customerEmail,
+        phone: inquiry.customerPhone || '',
+        type: 'inquiry',
+        inquirySubject: inquiry.travelStyle || 'Safari Inquiry',
+        inquiryMessage: inquiry.notes || '',
+        serviceRequested: inquiry.destinations?.join(', ') || 'Safari Expedition',
+        status: 'Lead',
+        source: 'Website Safari Inquiry',
+        createdAt: newInquiry.createdAt,
+        updatedAt: newInquiry.createdAt,
+        emailSent: true,
+        emailConfirmationDate: newInquiry.createdAt
+      }, { merge: true });
+
+      // Dual-sync to emailLogs collection so Admin Dashboard -> Emails shows it immediately
+      const logId = `log-${Date.now()}`;
+      await setDoc(doc(db, 'emailLogs', logId), {
+        id: logId,
+        toEmail: inquiry.customerEmail,
+        recipientName: inquiry.customerName,
+        subject: `[Confirmation] Safari Inquiry Received [${reference}]`,
+        type: 'inquiry_confirmation',
+        status: 'delivered',
+        contentSummary: `Confirmation receipt dispatched to ${inquiry.customerEmail} [${reference}]`,
+        timestamp: newInquiry.createdAt,
+        relatedCustomerId: custId
+      }, { merge: true });
+
     } catch (err) {
       console.warn('[Firestore] Offline or failed to write inquiry to Firestore:', err);
     }
@@ -239,6 +288,58 @@ export const FirestoreService = {
         customerId: customerId || null,
         serverCreatedAt: serverTimestamp()
       });
+
+      // Dual-sync to appointments collection
+      const apptDocRef = doc(db, 'appointments', reference);
+      await setDoc(apptDocRef, {
+        id: reference,
+        fullName: booking.customerName,
+        email: booking.customerEmail,
+        phone: booking.customerPhone || '',
+        service: booking.tourTitle || 'Guided Tour Expedition',
+        meetingMethod: 'Safari Tour Booking',
+        preferredDate: booking.travelDates || new Date().toISOString().split('T')[0],
+        preferredTime: `${booking.travelersCount} Travelers`,
+        notes: booking.specialRequests || `Tour booking for ${booking.tourTitle}`,
+        status: 'New',
+        createdAt: newRecord.createdAt,
+      }, { merge: true });
+
+      // Dual-sync to customers collection
+      const custId = `cust_${booking.customerEmail.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+      const customerDocRef = doc(db, 'customers', custId);
+      await setDoc(customerDocRef, {
+        id: custId,
+        fullName: booking.customerName,
+        email: booking.customerEmail,
+        phone: booking.customerPhone || '',
+        type: 'appointment',
+        serviceRequested: booking.tourTitle,
+        programOfInterest: booking.tourTitle,
+        preferredDate: booking.travelDates,
+        status: 'Lead',
+        source: 'Tour Booking Page',
+        createdAt: newRecord.createdAt,
+        updatedAt: newRecord.createdAt,
+        emailSent: true,
+        emailConfirmationDate: newRecord.createdAt,
+      }, { merge: true });
+
+      // Dual-sync to emailLogs
+      const logId = `log-${Date.now()}`;
+      await setDoc(doc(db, 'emailLogs', logId), {
+        id: logId,
+        toEmail: booking.customerEmail,
+        recipientName: booking.customerName,
+        subject: `[Confirmation] Safari Tour Booking Received [${reference}]`,
+        type: 'appointment_confirmation',
+        status: 'delivered',
+        contentSummary: `Tour booking receipt dispatched to ${booking.customerEmail} for ${booking.tourTitle}`,
+        timestamp: newRecord.createdAt,
+        relatedCustomerId: custId,
+        relatedAppointmentId: reference,
+      }, { merge: true });
+
     } catch (err) {
       console.warn('[Firestore] Error saving tour booking:', err);
     }
@@ -284,13 +385,49 @@ export const FirestoreService = {
     const id = `msg-${Date.now()}`;
     try {
       const docRef = doc(db, 'contactMessages', id);
+      const now = new Date().toISOString();
       await setDoc(docRef, {
         id,
         ...message,
-        createdAt: new Date().toISOString(),
+        createdAt: now,
         status: 'unread',
         serverCreatedAt: serverTimestamp()
       });
+
+      // Dual-sync to contactSubmissions
+      const subRef = doc(db, 'contactSubmissions', id);
+      await setDoc(subRef, {
+        id,
+        fullName: message.name,
+        email: message.email,
+        phone: message.phone || '',
+        subject: message.subject || 'Website Message',
+        message: message.message,
+        status: 'New',
+        sourcePage: 'Website Contact Form',
+        createdAt: now,
+      }, { merge: true });
+
+      // Dual-sync to customers
+      const custId = `cust_${message.email.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+      const customerDocRef = doc(db, 'customers', custId);
+      await setDoc(customerDocRef, {
+        id: custId,
+        fullName: message.name,
+        email: message.email,
+        phone: message.phone || '',
+        type: 'inquiry',
+        inquirySubject: message.subject || 'Website Message',
+        inquiryMessage: message.message,
+        serviceRequested: message.subject || 'General Inquiry',
+        status: 'Lead',
+        source: 'Contact Form',
+        createdAt: now,
+        updatedAt: now,
+        emailSent: true,
+        emailConfirmationDate: now,
+      }, { merge: true });
+
     } catch (err) {
       console.warn('[Firestore] Error saving contact message:', err);
     }

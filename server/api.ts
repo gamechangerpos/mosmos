@@ -123,8 +123,20 @@ router.post('/submit-form', async (req: Request, res: Response) => {
   }
 });
 
-// Alias for /api/inquire to support legacy or alternative callers
+// Direct aliases so router handles requests whether mounted at root or at /api
 router.post('/inquire', async (req: Request, res: Response) => {
+  req.url = '/submit-form';
+  return (router as any).handle(req, res);
+});
+router.post('/api/submit-form', async (req: Request, res: Response) => {
+  req.url = '/submit-form';
+  return (router as any).handle(req, res);
+});
+router.post('/api/inquire', async (req: Request, res: Response) => {
+  req.url = '/submit-form';
+  return (router as any).handle(req, res);
+});
+router.post('/', async (req: Request, res: Response) => {
   req.url = '/submit-form';
   return (router as any).handle(req, res);
 });

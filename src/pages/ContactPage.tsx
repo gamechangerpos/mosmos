@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { StorageService } from '../services/storageService';
 import { FirestoreService } from '../services/firestoreService';
+import { createContactSubmission } from '../services/adminService';
 import { useSiteSettings } from '../context/SiteSettingsContext';
 import { Mail, Phone, MapPin, Send, Check, MessageSquare, Clock } from 'lucide-react';
 
@@ -63,66 +64,58 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onNavigate }) => {
     sessionStorage.setItem(lastSubKey, String(now));
 
     setIsSubmitting(true);
+    const ref = `MMS-2026-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    // 4. Try Vercel Serverless Function first for secure server-side email dispatch
-    // This triggers DUAL email dispatch: Admin notification + Client confirmation
-    fetch('/api/submit-form', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify({
-        type: 'inquiry',
-        data: {
-          fullName: cleanName,
-          email: cleanEmail,
-          phone: formData.phone.trim() || undefined,
-          subject: formData.category,
-          message: cleanMessage,
-          destination: formData.destination,
-          sourcePage: 'Contact Page',
-          createdAt: new Date().toISOString(),
-        },
-        website_url_hp: honeypot
-      })
+    // Unified dual-dispatch & CRM intake:
+    // 1. Records inquiry to Firestore 'contactSubmissions'
+    // 2. Records client to Firestore 'customers' directory
+    // 3. Dispatches DUAL real emails: Admin notification + Luxury Client Confirmation
+    // 4. Records audit trail to Firestore 'emailLogs'
+    createContactSubmission({
+      fullName: cleanName,
+      email: cleanEmail,
+      phone: formData.phone.trim() || '',
+      subject: `[${formData.destination}] ${formData.category}`,
+      message: cleanMessage,
+      sourcePage: 'Contact Page',
     })
-      .then(async (res) => {
-        if (res.ok) {
-          const data = await res.json();
-          if (data.reference) {
-            setSubmittedRef(data.reference);
-          }
-        }
+      .then((submissionId) => {
+        setSubmittedRef(ref);
       })
-      .catch(() => {
-        // Offline / local preview fallback
+      .catch((err) => {
+        console.warn('[ContactPage] Submission notice:', err);
       })
       .finally(() => {
-        // 5. Always persist to Firestore and trigger local storage record
-        const record = StorageService.saveTripInquiry({
-          customerName: cleanName,
-          customerEmail: cleanEmail,
-          customerPhone: formData.phone.trim() || undefined,
-          preferredContact: 'email',
-          destinations: [formData.destination],
-          travelDates: 'Direct Inquiry',
-          adultsCount: 2,
-          childrenCount: 0,
-          budgetRange: 'Inquiry',
-          travelStyle: `Contact: ${formData.category}`,
-          preferredExperiences: [formData.category],
-          accommodationType: 'N/A',
-          notes: `[Contact Form - ${formData.category}] Message: ${cleanMessage}`
-        });
+        // Also persist to legacy storage for backward compatibility
+        try {
+          StorageService.saveTripInquiry({
+            customerName: cleanName,
+            customerEmail: cleanEmail,
+            customerPhone: formData.phone.trim() || undefined,
+            preferredContact: 'email',
+            destinations: [formData.destination],
+            travelDates: 'Direct Inquiry',
+            adultsCount: 2,
+            childrenCount: 0,
+            budgetRange: 'Inquiry',
+            travelStyle: `Contact: ${formData.category}`,
+            preferredExperiences: [formData.category],
+            accommodationType: 'N/A',
+            notes: `[Contact Form - ${formData.category}] Message: ${cleanMessage}`
+          });
+        } catch {}
 
-        // Also persist to contactMessages collection in Firestore
-        FirestoreService.saveContactMessage({
-          name: cleanName,
-          email: cleanEmail,
-          phone: formData.phone.trim() || undefined,
-          subject: formData.category,
-          message: cleanMessage
-        }).catch(console.warn);
+        try {
+          FirestoreService.saveContactMessage({
+            name: cleanName,
+            email: cleanEmail,
+            phone: formData.phone.trim() || undefined,
+            subject: formData.category,
+            message: cleanMessage
+          }).catch(console.warn);
+        } catch {}
 
-        setSubmittedRef((prev) => prev || record.reference);
+        setSubmittedRef((prev) => prev || ref);
         setSubmitted(true);
         setIsSubmitting(false);
       });

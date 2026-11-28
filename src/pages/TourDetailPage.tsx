@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { SAFARI_TOURS } from '../data/toursData';
 import { StorageService } from '../services/storageService';
+import { createAppointment } from '../services/adminService';
 import { ReviewListWidget } from '../components/reviews/ReviewListWidget';
 import { WishlistButton } from '../components/common/WishlistButton';
 import { ArrowLeft, CheckCircle2, XCircle, Clock, Users, Shield, Compass, Calendar, Check, Send } from 'lucide-react';
@@ -30,6 +31,21 @@ export const TourDetailPage: React.FC<TourDetailPageProps> = ({ slug, onNavigate
     if (!formData.name || !formData.email) return;
 
     setIsSubmitting(true);
+
+    // 1. Write to admin-visible Firestore collections (appointments + customers + emailLogs + dual email dispatch)
+    createAppointment({
+      fullName: formData.name.trim(),
+      email: formData.email.trim(),
+      phone: formData.phone.trim() || '',
+      service: `Tour: ${tour.title}`,
+      meetingMethod: 'Website Tour Booking',
+      preferredDate: formData.date || 'Flexible 2027',
+      preferredTime: `${formData.travelers} Travelers`,
+      notes: `Tour "${tour.title}" booking. Special requests: ${formData.specialRequests}`,
+      sourcePage: 'Tour Detail Page',
+    }).catch((err) => console.warn('[TourDetailPage] Admin sync notice:', err));
+
+    // 2. Legacy StorageService (localStorage + inquiries/bookings collections + email triggers)
     setTimeout(() => {
       const record = StorageService.saveTourBooking({
         tourId: tour.id,

@@ -31,17 +31,19 @@ interface EmailLogsTabProps {
   showToast: (type: 'success' | 'error' | 'info' | 'warning', title: string, message?: string) => void;
 }
 
-export const EmailLogsTab: React.FC<EmailLogsTabProps> = ({ logs, settings, showToast }) => {
+export const EmailLogsTab: React.FC<EmailLogsTabProps> = ({ logs = [], settings, showToast }) => {
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [selectedLog, setSelectedLog] = useState<EmailLog | null>(null);
   const [isClearingAll, setIsClearingAll] = useState<boolean>(false);
 
+  const safeLogs = Array.isArray(logs) ? logs : [];
+
   const handleClearAllLogs = async () => {
-    if (logs.length === 0) {
+    if (safeLogs.length === 0) {
       showToast('warning', 'No Records', 'There are no email logs to clean.');
       return;
     }
-    if (!window.confirm(`Are you sure you want to clean all ${logs.length} email logs? This cannot be undone.`)) {
+    if (!window.confirm(`Are you sure you want to clean all ${safeLogs.length} email logs? This cannot be undone.`)) {
       return;
     }
     setIsClearingAll(true);
@@ -66,12 +68,16 @@ export const EmailLogsTab: React.FC<EmailLogsTabProps> = ({ logs, settings, show
     }
   };
 
-  const filteredLogs = logs.filter(log => 
-    log.toEmail.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    log.recipientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    log.subject.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    log.type.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const search = searchTerm.trim().toLowerCase();
+  const filteredLogs = safeLogs.filter((log) => {
+    if (!log) return false;
+    if (!search) return true;
+    const to = String(log.toEmail || '').toLowerCase();
+    const name = String(log.recipientName || '').toLowerCase();
+    const sub = String(log.subject || '').toLowerCase();
+    const typ = String(log.type || '').toLowerCase();
+    return to.includes(search) || name.includes(search) || sub.includes(search) || typ.includes(search);
+  });
 
   return (
     <div className="space-y-6">
@@ -146,19 +152,19 @@ export const EmailLogsTab: React.FC<EmailLogsTabProps> = ({ logs, settings, show
               </thead>
               <tbody className="divide-y divide-[#F1F5F9]">
                 {filteredLogs.map((log) => (
-                  <tr key={log.id} className="hover:bg-[#F8FAFC] transition-colors">
+                  <tr key={log.id || `log-${Math.random()}`} className="hover:bg-[#F8FAFC] transition-colors">
                     <td className="py-3.5 px-4">
-                      <div className="font-bold text-[#0F2744]">{log.recipientName}</div>
-                      <div className="text-[#64748B] text-[11px]">{log.toEmail}</div>
+                      <div className="font-bold text-[#0F2744]">{log.recipientName || 'Operations Administrator'}</div>
+                      <div className="text-[#64748B] text-[11px]">{log.toEmail || 'No recipient email'}</div>
                     </td>
                     <td className="py-3.5 px-4">
-                      <div className="font-medium text-[#0F2744] max-w-sm truncate">{log.subject}</div>
+                      <div className="font-medium text-[#0F2744] max-w-sm truncate">{log.subject || 'Safari Notification'}</div>
                       <span className="inline-block mt-0.5 px-2 py-0.5 rounded text-[9px] font-bold uppercase bg-[#EFF6FF] text-[#1E40AF]">
-                        {log.type.replace(/_/g, ' ')}
+                        {String(log.type || 'notification').replace(/_/g, ' ')}
                       </span>
                     </td>
                     <td className="py-3.5 px-4 text-[#64748B] text-[11px] whitespace-nowrap">
-                      {new Date(log.timestamp).toLocaleString()}
+                      {log.timestamp ? new Date(log.timestamp).toLocaleString() : 'Recent'}
                     </td>
                     <td className="py-3.5 px-4">
                       <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
@@ -167,7 +173,7 @@ export const EmailLogsTab: React.FC<EmailLogsTabProps> = ({ logs, settings, show
                           : 'bg-[#FEF3C7] text-[#92400E]'
                       }`}>
                         <CheckCircle2 className="w-3 h-3 text-[#16A34A]" />
-                        <span className="capitalize">{log.status}</span>
+                        <span className="capitalize">{log.status || 'Delivered'}</span>
                       </span>
                     </td>
                     <td className="py-3.5 px-4 text-right">

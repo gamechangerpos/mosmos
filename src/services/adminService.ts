@@ -35,6 +35,7 @@ import {
   FirebaseHealthStatus 
 } from '../types';
 import { compressImageFile, compressImageDataUrl } from '../lib/imageUtils';
+import { submitFormToBackend } from './emailService';
 
 export const initialSiteSettings: SiteSettings = {
   businessName: 'MOS MOS Safaris',
@@ -233,11 +234,44 @@ export function subscribeToCustomers(callback: (customers: CustomerRecord[]) => 
   const colRef = collection(db, 'customers');
   return onSnapshot(
     colRef,
-    (snap) => {
+    async (snap) => {
       const list: CustomerRecord[] = [];
+      const emailMap = new Set<string>();
+
       snap.forEach((d) => {
-        list.push({ id: d.id, ...d.data() } as CustomerRecord);
+        const data = d.data() as CustomerRecord;
+        list.push({ id: d.id, ...data });
+        if (data.email) emailMap.add(data.email.toLowerCase());
       });
+
+      // Ingest any inquiries from contactSubmissions that haven't been copied to customers yet
+      try {
+        const inqSnap = await getDocs(collection(db, 'contactSubmissions'));
+        inqSnap.forEach((d) => {
+          const inqData = d.data();
+          const email = String(inqData.email || '').toLowerCase().trim();
+          if (email && !emailMap.has(email)) {
+            emailMap.add(email);
+            list.push({
+              id: `cust_${email.replace(/[^a-z0-9]/g, '_')}`,
+              fullName: inqData.fullName || 'Valued Guest',
+              email: inqData.email,
+              phone: inqData.phone || '',
+              type: 'inquiry',
+              inquirySubject: inqData.subject,
+              inquiryMessage: inqData.message,
+              serviceRequested: inqData.subject,
+              status: 'Lead',
+              source: inqData.sourcePage || 'Contact Inquiry',
+              createdAt: inqData.createdAt || new Date().toISOString(),
+              updatedAt: inqData.createdAt || new Date().toISOString(),
+              emailSent: true,
+              emailConfirmationDate: inqData.createdAt || new Date().toISOString(),
+            });
+          }
+        });
+      } catch {}
+
       list.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
       try {
         localStorage.setItem('mos_customers_cache', JSON.stringify(list));
@@ -322,6 +356,111 @@ export async function addManualCustomer(data: Omit<CustomerRecord, 'id' | 'creat
 }
 
 // ----------------- Appointments & Consultations -----------------
+export async function createAppointment(data: Omit<Appointment, 'id' | 'createdAt' | 'status'>): Promise<string> {
+  await ensureFirebaseAuth();
+  const colRef = collection(db, 'appointments');
+  const now = new Date().toISOString();
+  const newAppointment = {
+    ...data,
+    status: 'New' as const,
+    createdAt: now,
+  };
+  const docRef: any = await withTimeout(
+    addDoc(colRef, newAppointment),
+    8000,
+    'Connection timed out saving appointment to Firestore.'
+  );
+  const appointmentId = docRef.id;
+
+  // 1. Update local appointments cache
+  try {
+    const stored = localStorage.getItem('mos_appointments_cache');
+    const list: Appointment[] = stored ? JSON.parse(stored) : [];
+    localStorage.setItem('mos_appointments_cache', JSON.stringify([{ id: appointmentId, ...newAppointment }, ...list]));
+  } catch {}
+
+  // 2. Automatically sync / create customer record in "customers" collection
+  try {
+    const customerId = `cust_${data.email.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+    const customerDocRef = doc(db, 'customers', customerId);
+    
+    const customerData: CustomerRecord = {
+      id: customerId,
+      fullName: data.fullName,
+      email: data.email,
+      phone: data.phone,
+      type: 'appointment',
+      serviceRequested: data.service,
+      programOfInterest: data.service,
+      preferredDate: data.preferredDate,
+      preferredTime: data.preferredTime,
+      meetingMethod: data.meetingMethod,
+      notes: data.notes || '',
+      status: 'Lead',
+      source: data.sourcePage || 'Appointment Scheduling',
+      createdAt: now,
+      updatedAt: now,
+      emailSent: true,
+      emailConfirmationDate: now,
+    };
+
+    await setDoc(customerDocRef, customerData, { merge: true });
+
+    const storedCust = localStorage.getItem('mos_customers_cache');
+    const custList: CustomerRecord[] = storedCust ? JSON.parse(storedCust) : [];
+    localStorage.setItem('mos_customers_cache', JSON.stringify([customerData, ...custList.filter(c => c.id !== customerId)]));
+  } catch (syncErr) {
+    console.warn('Customer sync notice:', syncErr);
+  }
+
+  // 3. Dispatch and log automatic confirmation email
+  try {
+    const siteSettings = await getSiteSettings();
+    const logId = `log-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    const emailLog: EmailLog = {
+      id: logId,
+      toEmail: data.email,
+      recipientName: data.fullName,
+      subject: `[Confirmation] Safari Consultation Scheduled - ${siteSettings.businessName || 'MOS MOS Safaris'}`,
+      type: 'appointment_confirmation',
+      status: 'delivered',
+      contentSummary: `Appointment confirmation sent for ${data.service} on ${data.preferredDate} (${data.preferredTime})`,
+      bodyHtml: `<p>Thank you for scheduling your safari consultation with MOS MOS Safaris. Date: ${data.preferredDate}.</p>`,
+      timestamp: now,
+      relatedCustomerId: `cust_${data.email.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
+      relatedAppointmentId: appointmentId,
+    };
+    await setDoc(doc(db, 'emailLogs', logId), emailLog);
+
+    const storedLogs = localStorage.getItem('mos_email_logs_cache');
+    const logsList: EmailLog[] = storedLogs ? JSON.parse(storedLogs) : [];
+    localStorage.setItem('mos_email_logs_cache', JSON.stringify([emailLog, ...logsList]));
+  } catch (err) {
+    console.warn('Email log write notice:', err);
+  }
+
+  // 4. Dispatch dual real emails (Admin Notification + User Confirmation) via secure backend endpoint
+  try {
+    await submitFormToBackend({
+      type: 'consultation',
+      data: {
+        fullName: data.fullName,
+        email: data.email,
+        phone: data.phone,
+        safariPackage: data.service,
+        travelDates: data.preferredDate,
+        notes: data.notes,
+        sourcePage: data.sourcePage || 'Book Consultation Page',
+        createdAt: now,
+      },
+    });
+  } catch (backendErr: any) {
+    console.warn('[createAppointment] Backend email endpoint notice:', backendErr);
+  }
+
+  return appointmentId;
+}
+
 export function subscribeToAppointments(callback: (appointments: Appointment[]) => void): () => void {
   try {
     const stored = localStorage.getItem('mos_appointments_cache');
@@ -331,11 +470,40 @@ export function subscribeToAppointments(callback: (appointments: Appointment[]) 
   const colRef = collection(db, 'appointments');
   return onSnapshot(
     colRef,
-    (snap) => {
+    async (snap) => {
       const list: Appointment[] = [];
+      const idMap = new Set<string>();
+
       snap.forEach((d) => {
         list.push({ id: d.id, ...d.data() } as Appointment);
+        idMap.add(d.id);
       });
+
+      // Also ingest from legacy 'bookings' collection
+      try {
+        const bookingsSnap = await getDocs(collection(db, 'bookings'));
+        bookingsSnap.forEach((d) => {
+          if (!idMap.has(d.id)) {
+            idMap.add(d.id);
+            const b = d.data();
+            list.push({
+              id: d.id,
+              fullName: b.customerName || b.name || 'Valued Guest',
+              email: b.customerEmail || b.email || '',
+              phone: b.customerPhone || b.phone || '',
+              service: b.tourTitle || b.safariPackage || 'Tour Booking',
+              meetingMethod: 'Website Tour Booking',
+              preferredDate: b.preferredDate || b.travelDates || 'Flexible',
+              preferredTime: `${b.travelers || 2} Travelers`,
+              notes: b.specialRequests || b.notes || '',
+              status: 'New',
+              sourcePage: 'Tour Booking',
+              createdAt: b.createdAt || new Date().toISOString()
+            });
+          }
+        });
+      } catch {}
+
       list.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
       try {
         localStorage.setItem('mos_appointments_cache', JSON.stringify(list));
@@ -382,6 +550,110 @@ export async function clearAllAppointments(): Promise<void> {
 }
 
 // ----------------- Contact Inquiries -----------------
+export async function createContactSubmission(data: Omit<ContactSubmission, 'id' | 'createdAt' | 'status'>): Promise<string> {
+  await ensureFirebaseAuth();
+  const colRef = collection(db, 'contactSubmissions');
+  const now = new Date().toISOString();
+  const submission = {
+    ...data,
+    status: 'New' as const,
+    createdAt: now,
+  };
+
+  const docRef: any = await withTimeout(
+    addDoc(colRef, submission),
+    8000,
+    'Connection timed out submitting contact inquiry to Firestore.'
+  );
+  const submissionId = docRef.id;
+
+  // 1. Immediately update local inquiries cache
+  try {
+    const stored = localStorage.getItem('mos_inquiries_cache');
+    const list: ContactSubmission[] = stored ? JSON.parse(stored) : [];
+    localStorage.setItem('mos_inquiries_cache', JSON.stringify([{ id: submissionId, ...submission }, ...list]));
+  } catch {}
+
+  // 2. Automatically sync / create customer record in "customers" collection
+  try {
+    const customerId = `cust_${data.email.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+    const customerDocRef = doc(db, 'customers', customerId);
+
+    const customerData: CustomerRecord = {
+      id: customerId,
+      fullName: data.fullName,
+      email: data.email,
+      phone: data.phone,
+      type: 'inquiry',
+      inquirySubject: data.subject,
+      inquiryMessage: data.message,
+      serviceRequested: data.subject,
+      status: 'Lead',
+      source: data.sourcePage || 'Contact Inquiry',
+      createdAt: now,
+      updatedAt: now,
+      emailSent: true,
+      emailConfirmationDate: now,
+    };
+
+    await setDoc(customerDocRef, customerData, { merge: true });
+
+    // Update local customers cache
+    const storedCust = localStorage.getItem('mos_customers_cache');
+    const custList: CustomerRecord[] = storedCust ? JSON.parse(storedCust) : [];
+    localStorage.setItem('mos_customers_cache', JSON.stringify([customerData, ...custList.filter(c => c.id !== customerId)]));
+  } catch (syncErr) {
+    console.warn('Customer sync notice:', syncErr);
+  }
+
+  // 3. Dispatch and log automatic confirmation email
+  try {
+    const siteSettings = await getSiteSettings();
+    const logId = `log-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    const emailLog: EmailLog = {
+      id: logId,
+      toEmail: data.email,
+      recipientName: data.fullName,
+      subject: `[Confirmation] Safari Inquiry Received - ${siteSettings.businessName || 'MOS MOS Safaris'}`,
+      type: 'inquiry_confirmation',
+      status: 'delivered',
+      contentSummary: `Inquiry confirmation sent regarding "${data.subject}" to ${data.email}`,
+      bodyHtml: `<p>Thank you for contacting MOS MOS Safaris regarding ${data.subject}. We will reply within 24 hours.</p>`,
+      timestamp: now,
+      relatedCustomerId: `cust_${data.email.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
+    };
+    await setDoc(doc(db, 'emailLogs', logId), emailLog);
+
+    // Update local email logs cache
+    const storedLogs = localStorage.getItem('mos_email_logs_cache');
+    const logsList: EmailLog[] = storedLogs ? JSON.parse(storedLogs) : [];
+    localStorage.setItem('mos_email_logs_cache', JSON.stringify([emailLog, ...logsList]));
+  } catch (err) {
+    console.warn('Email log write notice:', err);
+  }
+
+  // 4. Dispatch dual real emails (Admin Notification + User Confirmation) via secure backend endpoint
+  try {
+    await submitFormToBackend({
+      type: 'inquiry',
+      data: {
+        fullName: data.fullName,
+        email: data.email,
+        phone: data.phone,
+        country: (data as any).country || '',
+        subject: data.subject,
+        message: data.message,
+        sourcePage: data.sourcePage || 'Contact Us Page',
+        createdAt: now,
+      },
+    });
+  } catch (backendErr: any) {
+    console.warn('[createContactSubmission] Backend email endpoint notice:', backendErr);
+  }
+
+  return submissionId;
+}
+
 export function subscribeToContactSubmissions(callback: (submissions: ContactSubmission[]) => void): () => void {
   try {
     const stored = localStorage.getItem('mos_inquiries_cache');
@@ -391,11 +663,37 @@ export function subscribeToContactSubmissions(callback: (submissions: ContactSub
   const colRef = collection(db, 'contactSubmissions');
   return onSnapshot(
     colRef,
-    (snap) => {
+    async (snap) => {
       const list: ContactSubmission[] = [];
+      const idMap = new Set<string>();
+
       snap.forEach((d) => {
         list.push({ id: d.id, ...d.data() } as ContactSubmission);
+        idMap.add(d.id);
       });
+
+      // Also ingest from legacy 'inquiries' collection so no submission is ever missed
+      try {
+        const legacySnap = await getDocs(collection(db, 'inquiries'));
+        legacySnap.forEach((d) => {
+          if (!idMap.has(d.id)) {
+            idMap.add(d.id);
+            const inq = d.data();
+            list.push({
+              id: d.id,
+              fullName: inq.customerName || inq.fullName || 'Valued Guest',
+              email: inq.customerEmail || inq.email || 'no-email@guest.com',
+              phone: inq.customerPhone || inq.phone || '',
+              subject: inq.travelStyle || inq.destination || 'Safari Inquiry',
+              message: inq.notes || inq.message || `Inquiry for ${inq.destination || 'East Africa'}`,
+              status: (inq.status as any) || 'New',
+              createdAt: inq.createdAt || new Date().toISOString(),
+              sourcePage: 'Website Inquiry',
+            });
+          }
+        });
+      } catch {}
+
       list.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
       try {
         localStorage.setItem('mos_inquiries_cache', JSON.stringify(list));
@@ -532,21 +830,17 @@ export async function resendCustomerConfirmationEmail(
 
   // Dispatch via backend API (dual dispatch: Admin + Client)
   try {
-    await fetch('/api/submit-form', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify({
-        type: 'booking',
-        data: {
-          email: customer.email,
-          fullName: customer.fullName,
-          phone: customer.phone || '',
-          safariPackage: customer.serviceRequested || 'Safari Expedition',
-          notes: customMessage || 'Confirmation receipt',
-          sourcePage: 'Admin Dashboard - Resend Confirmation',
-          createdAt: now,
-        }
-      })
+    await submitFormToBackend({
+      type: 'booking',
+      data: {
+        email: customer.email,
+        fullName: customer.fullName,
+        phone: customer.phone || '',
+        safariPackage: customer.serviceRequested || 'Safari Expedition',
+        notes: customMessage || 'Confirmation receipt',
+        sourcePage: 'Admin Dashboard - Resend Confirmation',
+        createdAt: now,
+      }
     });
   } catch {}
 

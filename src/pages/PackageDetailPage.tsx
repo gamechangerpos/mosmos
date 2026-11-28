@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useCmsPackages } from '../services/cmsService';
 import { StorageService } from '../services/storageService';
+import { createAppointment } from '../services/adminService';
 import { ReviewListWidget } from '../components/reviews/ReviewListWidget';
 import { WishlistButton } from '../components/common/WishlistButton';
 import { ArrowLeft, Clock, CheckCircle2, XCircle, Send, Check } from 'lucide-react';
@@ -30,6 +31,21 @@ export const PackageDetailPage: React.FC<PackageDetailPageProps> = ({ slug, onNa
     if (!formData.name || !formData.email) return;
 
     setIsSubmitting(true);
+
+    // 1. Write to admin-visible Firestore collections (appointments + customers + emailLogs + dual email dispatch)
+    createAppointment({
+      fullName: formData.name.trim(),
+      email: formData.email.trim(),
+      phone: formData.phone.trim() || '',
+      service: `Package: ${pkg.title}`,
+      meetingMethod: 'Website Package Inquiry',
+      preferredDate: formData.date || 'Flexible',
+      preferredTime: `${formData.travelers} Travelers`,
+      notes: `Package "${pkg.title}" inquiry. Notes: ${formData.notes}`,
+      sourcePage: 'Package Detail Page',
+    }).catch((err) => console.warn('[PackageDetailPage] Admin sync notice:', err));
+
+    // 2. Legacy StorageService (localStorage + inquiries collection + email triggers)
     setTimeout(() => {
       const record = StorageService.saveTripInquiry({
         customerName: formData.name,

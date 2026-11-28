@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { StorageService } from '../services/storageService';
+import { createAppointment } from '../services/adminService';
 import { Plane, Calendar, Users, ShieldAlert, CheckCircle2, ArrowRight, Send, Check, Info } from 'lucide-react';
 
 interface FlightsPageProps {
@@ -31,6 +32,21 @@ export const FlightsPage: React.FC<FlightsPageProps> = ({ onNavigate }) => {
     if (!formData.name || !formData.email || !formData.departureCity || !formData.arrivalCity) return;
 
     setIsSubmitting(true);
+
+    // 1. Write to admin-visible Firestore collections (appointments + customers + emailLogs + dual email dispatch)
+    createAppointment({
+      fullName: formData.name.trim(),
+      email: formData.email.trim(),
+      phone: formData.phone.trim() || '',
+      service: `Flight: ${formData.departureCity} → ${formData.arrivalCity} (${formData.cabinClass})`,
+      meetingMethod: 'Website Flight Concierge',
+      preferredDate: formData.departureDate || 'Flexible 2027',
+      preferredTime: `${formData.passengers} Passengers · ${tripType}`,
+      notes: `Preferred Airline: ${formData.preferredAirline}. Notes: ${formData.notes}`,
+      sourcePage: 'Flights Concierge Page',
+    }).catch((err) => console.warn('[FlightsPage] Admin sync notice:', err));
+
+    // 2. Legacy StorageService (localStorage + inquiries/flights collections + email triggers)
     setTimeout(() => {
       const record = StorageService.saveFlightInquiry({
         customerName: formData.name,

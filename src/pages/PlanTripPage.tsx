@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { StorageService } from '../services/storageService';
+import { createAppointment } from '../services/adminService';
 import { Compass, CheckCircle2, Send, Check, Calendar, Users, DollarSign, Shield } from 'lucide-react';
 
 interface PlanTripPageProps {
@@ -115,59 +116,47 @@ export const PlanTripPage: React.FC<PlanTripPageProps> = ({ onNavigate, initialD
     sessionStorage.setItem(lastSubKey, String(now));
 
     setIsSubmitting(true);
+    const ref = `MMS-2026-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    // Try Vercel Serverless Function first for secure server-side email dispatch
-    // Triggers dual email: Admin notification + Client confirmation
-    fetch('/api/submit-form', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify({
-        type: 'booking',
-        data: {
-          fullName: cleanName,
-          email: cleanEmail,
-          phone: formData.phone.trim() || undefined,
-          safariPackage: 'Custom Safari Planning',
-          destination: formData.destinations.join(', '),
-          travelDates: formData.travelDates,
-          guestsCount: `${formData.adults} Adults, ${formData.children} Children`,
-          notes: `Style: ${formData.travelStyle} | Budget: ${formData.budgetRange} | Notes: ${formData.notes}`,
-          sourcePage: 'Plan Your Trip Page',
-          createdAt: new Date().toISOString(),
-        },
-        website_url_hp: honeypot
-      })
+    // Unified CRM intake:
+    // 1. Records consultation to Firestore 'appointments'
+    // 2. Records client to Firestore 'customers' directory
+    // 3. Dispatches DUAL real emails: Admin notification + Client Confirmation
+    // 4. Records audit trail to Firestore 'emailLogs'
+    createAppointment({
+      fullName: cleanName,
+      email: cleanEmail,
+      phone: formData.phone.trim() || '',
+      service: `Safari: ${formData.destinations.join(', ')} (${formData.travelStyle})`,
+      meetingMethod: `Contact Preference: ${formData.preferredContact}`,
+      preferredDate: formData.travelDates || 'Flexible',
+      preferredTime: `${formData.adults} Adults, ${formData.children} Children · ${formData.budgetRange}`,
+      notes: `Style: ${formData.travelStyle} | Budget: ${formData.budgetRange} | Notes: ${formData.notes}`,
+      sourcePage: 'Plan Your Trip Page',
     })
-      .then(async (res) => {
-        if (res.ok) {
-          const data = await res.json();
-          if (data.reference) {
-            setSubmittedRef(data.reference);
-          }
-        }
-      })
-      .catch(() => {
-        // Fallback for offline or local preview
-      })
+      .then(() => setSubmittedRef(ref))
+      .catch((err) => console.warn('[PlanTripPage] Submission notice:', err))
       .finally(() => {
-        const record = StorageService.saveTripInquiry({
-          customerName: cleanName,
-          customerEmail: cleanEmail,
-          customerPhone: formData.phone.trim() || undefined,
-          preferredContact: formData.preferredContact,
-          destinations: formData.destinations,
-          travelDates: formData.travelDates || 'Flexible 2027',
-          durationDays: Number(formData.durationDays),
-          adultsCount: Number(formData.adults),
-          childrenCount: Number(formData.children),
-          budgetRange: formData.budgetRange,
-          travelStyle: formData.travelStyle,
-          preferredExperiences: formData.preferredExperiences,
-          accommodationType: formData.accommodationType,
-          notes: formData.notes.trim() || undefined
-        });
+        try {
+          StorageService.saveTripInquiry({
+            customerName: cleanName,
+            customerEmail: cleanEmail,
+            customerPhone: formData.phone.trim() || undefined,
+            preferredContact: formData.preferredContact,
+            destinations: formData.destinations,
+            travelDates: formData.travelDates || 'Flexible 2027',
+            durationDays: Number(formData.durationDays),
+            adultsCount: Number(formData.adults),
+            childrenCount: Number(formData.children),
+            budgetRange: formData.budgetRange,
+            travelStyle: formData.travelStyle,
+            preferredExperiences: formData.preferredExperiences,
+            accommodationType: formData.accommodationType,
+            notes: formData.notes.trim() || undefined
+          });
+        } catch {}
 
-        setSubmittedRef((prev) => prev || record.reference);
+        setSubmittedRef((prev) => prev || ref);
         setIsSubmitting(false);
       });
   };
