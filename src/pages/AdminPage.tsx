@@ -40,7 +40,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onNavigate }) => {
     <ToastProvider>
       <div className="min-h-screen bg-[#F1F5F9]">
         {!isAuthenticated ? (
-          <div className="pt-16 pb-20">
+          <div className="min-h-screen flex items-center justify-center p-4">
             <AdminLogin
               onSuccess={() => setIsAuthenticated(true)}
               onNavigateHome={() => onNavigate('/')}

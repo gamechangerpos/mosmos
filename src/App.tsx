@@ -205,19 +205,24 @@ export default function App() {
     );
   };
 
+  const isAdminRoute = currentPath === '/admin' || currentPath.startsWith('/admin');
+
   return (
     <AuthProvider>
       <div className="min-h-screen flex flex-col bg-[#F7F4ED] text-[#20221F]">
-        <Header
-          currentPath={currentPath}
-          onNavigate={navigate}
-          isVisibleOverHero={isHeaderVisibleOverHero}
-        />
+        {/* Hide public fixed header, footer, and WhatsApp widget on Admin portal */}
+        {!isAdminRoute && (
+          <Header
+            currentPath={currentPath}
+            onNavigate={navigate}
+            isVisibleOverHero={isHeaderVisibleOverHero}
+          />
+        )}
         <main className="flex-1">
           {renderCurrentRoute()}
         </main>
-        <Footer onNavigate={navigate} />
-        <FloatingWhatsApp />
+        {!isAdminRoute && <Footer onNavigate={navigate} />}
+        {!isAdminRoute && <FloatingWhatsApp />}
       </div>
     </AuthProvider>
   );
