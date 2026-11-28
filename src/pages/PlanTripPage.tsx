@@ -117,17 +117,24 @@ export const PlanTripPage: React.FC<PlanTripPageProps> = ({ onNavigate, initialD
     setIsSubmitting(true);
 
     // Try Vercel Serverless Function first for secure server-side email dispatch
-    fetch('/api/inquire', {
+    // Triggers dual email: Admin notification + Client confirmation
+    fetch('/api/submit-form', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
       body: JSON.stringify({
-        name: cleanName,
-        email: cleanEmail,
-        phone: formData.phone.trim() || undefined,
-        category: 'Custom Safari Planning',
-        destinations: formData.destinations,
-        travelDates: formData.travelDates,
-        message: `[Trip Planner] Destinations: ${formData.destinations.join(', ')} | Style: ${formData.travelStyle} | Budget: ${formData.budgetRange} | Travelers: ${formData.adults} Adults, ${formData.children} Children | Notes: ${formData.notes}`,
+        type: 'booking',
+        data: {
+          fullName: cleanName,
+          email: cleanEmail,
+          phone: formData.phone.trim() || undefined,
+          safariPackage: 'Custom Safari Planning',
+          destination: formData.destinations.join(', '),
+          travelDates: formData.travelDates,
+          guestsCount: `${formData.adults} Adults, ${formData.children} Children`,
+          notes: `Style: ${formData.travelStyle} | Budget: ${formData.budgetRange} | Notes: ${formData.notes}`,
+          sourcePage: 'Plan Your Trip Page',
+          createdAt: new Date().toISOString(),
+        },
         website_url_hp: honeypot
       })
     })

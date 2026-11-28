@@ -65,16 +65,22 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onNavigate }) => {
     setIsSubmitting(true);
 
     // 4. Try Vercel Serverless Function first for secure server-side email dispatch
-    fetch('/api/inquire', {
+    // This triggers DUAL email dispatch: Admin notification + Client confirmation
+    fetch('/api/submit-form', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
       body: JSON.stringify({
-        name: cleanName,
-        email: cleanEmail,
-        phone: formData.phone.trim() || undefined,
-        category: formData.category,
-        destination: formData.destination,
-        message: cleanMessage,
+        type: 'inquiry',
+        data: {
+          fullName: cleanName,
+          email: cleanEmail,
+          phone: formData.phone.trim() || undefined,
+          subject: formData.category,
+          message: cleanMessage,
+          destination: formData.destination,
+          sourcePage: 'Contact Page',
+          createdAt: new Date().toISOString(),
+        },
         website_url_hp: honeypot
       })
     })

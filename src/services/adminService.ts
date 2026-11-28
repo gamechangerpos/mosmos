@@ -530,16 +530,22 @@ export async function resendCustomerConfirmationEmail(
     relatedCustomerId: customer.id
   };
 
-  // Dispatch via backend API
+  // Dispatch via backend API (dual dispatch: Admin + Client)
   try {
     await fetch('/api/submit-form', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
       body: JSON.stringify({
-        email: customer.email,
-        fullName: customer.fullName,
-        safariPackage: customer.serviceRequested || 'Safari Expedition',
-        notes: customMessage || 'Confirmation receipt'
+        type: 'booking',
+        data: {
+          email: customer.email,
+          fullName: customer.fullName,
+          phone: customer.phone || '',
+          safariPackage: customer.serviceRequested || 'Safari Expedition',
+          notes: customMessage || 'Confirmation receipt',
+          sourcePage: 'Admin Dashboard - Resend Confirmation',
+          createdAt: now,
+        }
       })
     });
   } catch {}

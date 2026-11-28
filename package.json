@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
+    "build:full": "vite build && npx esbuild server/index.ts --bundle --platform=node --format=esm --outfile=server.js --packages=external && npx esbuild server/vercelHandler.ts --bundle --platform=node --format=esm --outfile=api/submit-form.js --packages=external",
+    "start": "node server.js",
+    "server": "npx tsx server/index.ts",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -14,6 +17,7 @@
     "@vitejs/plugin-react": "^5.0.4",
     "clsx": "^2.1.1",
     "dotenv": "^17.2.3",
+    "express": "^5.3.0",
     "firebase": "^13.3.0",
     "lucide-react": "^0.546.0",
     "motion": "^12.38.0",
@@ -24,6 +28,7 @@
     "vite": "^6.2.3"
   },
   "devDependencies": {
+    "@types/express": "^5.0.6",
     "@types/node": "^22.14.0",
     "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.0.10",

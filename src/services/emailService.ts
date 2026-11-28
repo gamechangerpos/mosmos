@@ -43,6 +43,9 @@ export interface EmailDispatchResult {
 // ============================================================================
 
 // 0. Custom Domain Serverless SMTP API Gateway (/api/submit-form & /api/inquire)
+// Dual-dispatch architecture ported from Sinit Immigration:
+// 1. Admin gets notification email with client details
+// 2. Client gets luxury confirmation receipt with booking reference
 async function sendViaBackendApi(
   recipient: string,
   payload: EmailPayload,
@@ -50,31 +53,46 @@ async function sendViaBackendApi(
   reference: string,
   settings: BusinessSettings
 ): Promise<{ status: NotificationLog['status']; message: string; provider: string } | null> {
-  try {
-    const res = await fetch('/api/submit-form', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        reference,
-        email: recipient,
-        fullName: recipient.split('@')[0],
-        message: payload.text,
-        safariPackage: payload.subject,
-        notes: payload.text
-      })
-    });
-    if (res.ok) {
-      const data = await res.json();
-      return {
-        status: 'DELIVERED',
-        message: data.message || 'Dispatched via Mos Mos Safaris custom domain SMTP (inquiries@mosmossafaris.com).',
-        provider: data.provider || 'custom_domain_smtp'
-      };
+  const endpoints = ['/api/submit-form', '/api/inquire'];
+  
+  for (const endpoint of endpoints) {
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({
+          type: type.includes('booking') ? 'booking' : 'inquiry',
+          data: {
+            reference,
+            email: recipient,
+            fullName: payload.replyTo ? recipient.split('@')[0] : (settings.businessName || 'Guest'),
+            phone: '',
+            subject: payload.subject,
+            message: payload.text,
+            safariPackage: payload.subject,
+            notes: payload.text,
+            sourcePage: 'Admin Dashboard / Automated Dispatch',
+            createdAt: new Date().toISOString(),
+          }
+        })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        return {
+          status: 'DELIVERED',
+          message: data.message || 'Dual-dispatched via MOS MOS Safaris SMTP (inquiries@mosmossafaris.com → Client + Admin).',
+          provider: 'custom_domain_smtp'
+        };
+      }
+      // If 404 or 405, try next endpoint
+      if (res.status === 404 || res.status === 405) continue;
+      return null;
+    } catch {
+      // Network error, try next endpoint
+      continue;
     }
-    return null;
-  } catch {
-    return null;
   }
+  return null;
 }
 
 // 1. FormSubmit Gateway (100% Free, zero-backend, direct to mailbox)

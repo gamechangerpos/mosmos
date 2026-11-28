@@ -765,22 +765,26 @@ export const TransportService = {
       // silent
     }
 
-    // 4. Trigger dual-email dispatch via serverless route `/api/inquire`
+    // 4. Trigger dual-email dispatch via serverless route `/api/submit-form`
     try {
-      fetch('/api/inquire', {
+      fetch('/api/submit-form', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body: JSON.stringify({
-          name: newInquiry.customerName,
-          email: newInquiry.customerEmail,
-          phone: newInquiry.customerPhone,
-          category: `Regional Transport & Travel Arrangement (${newInquiry.inquiryType})`,
-          destination: `${newInquiry.departureCity} to ${newInquiry.destinationCity}`,
-          travelDates: newInquiry.departureDate,
-          travelers: newInquiry.travelersCount,
-          budget: `${newInquiry.privateBudget.currency} ${newInquiry.privateBudget.estimatedAmount}`,
-          message: `Regional Transportation Inquiry Reference: ${newInquiry.reference}\nOrigin: ${newInquiry.departureCity}, ${newInquiry.departureCountry}\nDestination: ${newInquiry.destinationCity}, ${newInquiry.destinationCountry}\nTransport Modes: ${newInquiry.preferredTransportModes.join(', ')}\nPreferences: ${newInquiry.travelPreferences.join(', ')}\nHotel Arrangements: ${newInquiry.accommodationRequired ? (newInquiry.hotelCategory || 'Yes') : 'No'}\nPrivate Budget (Confidential): ${newInquiry.privateBudget.currency} ${newInquiry.privateBudget.estimatedAmount} (${newInquiry.privateBudget.budgetType})\nAdditional Notes: ${newInquiry.notes || 'None'}`,
-          reference: newInquiry.reference
+          type: 'booking',
+          data: {
+            fullName: newInquiry.customerName,
+            email: newInquiry.customerEmail,
+            phone: newInquiry.customerPhone,
+            safariPackage: `Regional Transport & Travel Arrangement (${newInquiry.inquiryType})`,
+            destination: `${newInquiry.departureCity} to ${newInquiry.destinationCity}`,
+            travelDates: newInquiry.departureDate,
+            guestsCount: newInquiry.travelersCount,
+            notes: `Regional Transportation Inquiry Reference: ${newInquiry.reference}\nOrigin: ${newInquiry.departureCity}, ${newInquiry.departureCountry}\nDestination: ${newInquiry.destinationCity}, ${newInquiry.destinationCountry}\nTransport Modes: ${newInquiry.preferredTransportModes.join(', ')}\nPreferences: ${newInquiry.travelPreferences.join(', ')}\nHotel Arrangements: ${newInquiry.accommodationRequired ? (newInquiry.hotelCategory || 'Yes') : 'No'}\nPrivate Budget (Confidential): ${newInquiry.privateBudget.currency} ${newInquiry.privateBudget.estimatedAmount} (${newInquiry.privateBudget.budgetType})\nAdditional Notes: ${newInquiry.notes || 'None'}`,
+            reference: newInquiry.reference,
+            sourcePage: 'Transportation Planning Page',
+            createdAt: new Date().toISOString(),
+          }
         })
       }).catch(e => console.warn('[TransportService] email notification background dispatch notice:', e));
     } catch {
