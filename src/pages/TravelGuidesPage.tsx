@@ -1,12 +1,62 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { TRAVEL_GUIDES } from '../data/guidesData';
-import { ArrowRight, Clock, Calendar, BookOpen } from 'lucide-react';
+import { BlogPost } from '../types';
+import { subscribeToBlogPosts } from '../services/adminService';
+import { ArrowRight, Clock, Calendar, BookOpen, Sparkles } from 'lucide-react';
 
 interface TravelGuidesPageProps {
   onNavigate: (path: string) => void;
 }
 
 export const TravelGuidesPage: React.FC<TravelGuidesPageProps> = ({ onNavigate }) => {
+  const [firestorePosts, setFirestorePosts] = useState<BlogPost[]>(() => {
+    try {
+      const cached = localStorage.getItem('mos_blog_posts_cache');
+      if (cached) {
+        const parsed: BlogPost[] = JSON.parse(cached);
+        return parsed.filter(p => p.status === 'published');
+      }
+    } catch {}
+    return [];
+  });
+
+  useEffect(() => {
+    const unsubscribe = subscribeToBlogPosts((posts) => {
+      setFirestorePosts(posts.filter(p => p.status === 'published'));
+    }, false);
+
+    const handleLocalUpdate = (e: any) => {
+      if (e.detail) {
+        setFirestorePosts((e.detail as BlogPost[]).filter(p => p.status === 'published'));
+      }
+    };
+    window.addEventListener('mos_blog_posts_updated', handleLocalUpdate);
+
+    return () => {
+      unsubscribe();
+      window.removeEventListener('mos_blog_posts_updated', handleLocalUpdate);
+    };
+  }, []);
+
+  // Format custom Firestore post to unified guide structure
+  const formattedFirestoreGuides = firestorePosts.map(p => ({
+    slug: p.slug || p.id,
+    title: p.title,
+    category: p.category || 'Safari Field Notes',
+    author: p.author || 'Lead Naturalist',
+    publishDate: p.publishedAt ? new Date(p.publishedAt).toLocaleDateString() : 'Recent',
+    readTime: `${p.readingTimeMinutes || 4} min read`,
+    heroImage: p.featuredImage || 'https://images.unsplash.com/photo-1516426122078-c23e76319801?auto=format&fit=crop&w=1200&q=90',
+    excerpt: p.excerpt || p.content.slice(0, 150) + '...',
+    isLiveCloudPost: true
+  }));
+
+  // Merge Firestore live articles at the top, followed by default guides
+  const combinedGuides = [
+    ...formattedFirestoreGuides,
+    ...TRAVEL_GUIDES.filter(g => !formattedFirestoreGuides.some(fg => fg.slug === g.slug))
+  ];
+
   return (
     <div className="pt-24 pb-20 bg-[#F7F4ED]">
       {/* Header */}
@@ -26,20 +76,21 @@ export const TravelGuidesPage: React.FC<TravelGuidesPageProps> = ({ onNavigate }
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {TRAVEL_GUIDES.map((guide) => (
+          {combinedGuides.map((guide) => (
             <div
               key={guide.slug}
               onClick={() => onNavigate(`/travel-guides/${guide.slug}`)}
               className="group cursor-pointer bg-white border border-[#D9D0C2] overflow-hidden flex flex-col transition-all duration-300 hover:shadow-xl hover:-translate-y-1"
             >
-              <div className="relative h-60 overflow-hidden">
+              <div className="relative h-60 overflow-hidden bg-stone-900">
                 <img
                   src={guide.heroImage}
                   alt={guide.title}
                   className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                 />
-                <span className="absolute top-3 left-3 bg-[#20221F]/80 text-[#F7F4ED] text-[10px] uppercase tracking-wider px-2.5 py-1">
-                  {guide.category}
+                <span className="absolute top-3 left-3 bg-[#20221F]/85 text-[#F7F4ED] text-[10px] uppercase tracking-wider px-2.5 py-1 backdrop-blur-xs flex items-center gap-1">
+                  {(guide as any).isLiveCloudPost && <Sparkles className="w-2.5 h-2.5 text-[#B69A68]" />}
+                  <span>{guide.category}</span>
                 </span>
               </div>
 

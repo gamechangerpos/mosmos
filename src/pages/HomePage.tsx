@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import { CinematicHero } from '../components/CinematicHero';
 import { CinematicVideo } from '../components/common/CinematicVideo';
 import { WildlifeCinematicSequence } from '../components/home/WildlifeCinematicSequence';
@@ -8,7 +8,9 @@ import { SAFARI_TOURS } from '../data/toursData';
 import { ACCOMMODATIONS } from '../data/staysData';
 import { TRAVEL_PACKAGES } from '../data/packagesData';
 import { useCmsPackages, useCmsDestinations } from '../services/cmsService';
-import { ArrowRight, Compass, ShieldCheck, HeartHandshake, Eye, CheckCircle2, Star, Camera, Quote } from 'lucide-react';
+import { BlogPost } from '../types';
+import { subscribeToBlogPosts } from '../services/adminService';
+import { ArrowRight, Compass, ShieldCheck, HeartHandshake, Eye, CheckCircle2, Star, Camera, Quote, Sparkles } from 'lucide-react';
 
 interface HomePageProps {
   onNavigate: (path: string) => void;
@@ -34,6 +36,39 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onHeaderVisibleC
   const { destinations } = useCmsDestinations(false);
   const { packages } = useCmsPackages(false);
 
+  const [spotlightPost, setSpotlightPost] = useState<BlogPost | null>(() => {
+    try {
+      const cached = localStorage.getItem('mos_blog_posts_cache');
+      if (cached) {
+        const posts: BlogPost[] = JSON.parse(cached);
+        const now = Date.now();
+        return posts.find((p) => {
+          if (p.status !== 'published') return false;
+          const pubTime = p.publishedAt ? new Date(p.publishedAt).getTime() : 0;
+          const durationHours = p.homepageDurationHours || 24;
+          const expiryTime = pubTime + durationHours * 60 * 60 * 1000;
+          return pubTime > 0 && now >= pubTime && now < expiryTime;
+        }) || null;
+      }
+    } catch {}
+    return null;
+  });
+
+  useEffect(() => {
+    const unsub = subscribeToBlogPosts((posts) => {
+      const now = Date.now();
+      const active = posts.find((p) => {
+        if (p.status !== 'published') return false;
+        const pubTime = p.publishedAt ? new Date(p.publishedAt).getTime() : 0;
+        const durationHours = p.homepageDurationHours || 24;
+        const expiryTime = pubTime + durationHours * 60 * 60 * 1000;
+        return pubTime > 0 && now >= pubTime && now < expiryTime;
+      });
+      setSpotlightPost(active || null);
+    }, false);
+    return () => unsub();
+  }, []);
+
   const displayDestinations = destinations && destinations.length > 0 ? destinations : DESTINATIONS;
   const displayPackages = packages && packages.length > 0 ? packages : TRAVEL_PACKAGES;
 
@@ -51,6 +86,40 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onHeaderVisibleC
         onPlanTripClick={() => onNavigate('/plan-trip')}
         onHeaderVisibleChange={onHeaderVisibleChange}
       />
+
+      {/* Real-time Homepage Spotlight Story (active when duration is set in admin) */}
+      {spotlightPost && (
+        <section className="bg-[#0F2744] text-white py-5 px-4 sm:px-8 border-b border-[#1E3A5F] shadow-sm">
+          <div className="max-w-[1440px] mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <span className="w-9 h-9 rounded-xl bg-[#D97706]/20 text-[#D97706] flex items-center justify-center shrink-0 border border-[#D97706]/30">
+                <Sparkles className="w-4 h-4" />
+              </span>
+              <div>
+                <div className="flex items-center gap-2 mb-0.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#D97706]">
+                    Featured Safari Spotlight
+                  </span>
+                  <span className="text-white/40 text-[10px]">·</span>
+                  <span className="text-[10px] text-white/70 font-mono">
+                    {spotlightPost.category || 'Field Notes'}
+                  </span>
+                </div>
+                <h4 className="text-sm sm:text-base font-serif text-white font-medium leading-snug">
+                  {spotlightPost.title}
+                </h4>
+              </div>
+            </div>
+            <button
+              onClick={() => onNavigate(`/travel-guides/${spotlightPost.slug || spotlightPost.id}`)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-semibold tracking-wider transition-colors shrink-0 cursor-pointer shadow-xs"
+            >
+              <span>Read Full Story</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* ═══════════════════════════════════════════════
           3. DESTINATIONS — Virgin LE Asymmetric Editorial Split

@@ -8,6 +8,7 @@
 
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { ensureFirebaseAuth } from '../../services/adminService';
 import { Shield, Lock, User as UserIcon, AlertCircle, ArrowRight, Compass } from 'lucide-react';
 
 interface AdminLoginProps {
@@ -34,6 +35,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onNavigateHom
     try {
       // 1. Check quick admin PIN or master admin credentials
       if (cleanUser === 'admin' && (cleanPass === '1234' || cleanPass === 'admin2450' || cleanPass === 'admin' || cleanPass === 'Umoja2450@')) {
+        await ensureFirebaseAuth();
         try {
           localStorage.setItem('mos_admin_auth', 'true');
         } catch {}
@@ -42,6 +44,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess, onNavigateHom
       }
 
       if (cleanPass === '1234' || cleanPass === 'admin') {
+        await ensureFirebaseAuth();
         try {
           localStorage.setItem('mos_admin_auth', 'true');
         } catch {}

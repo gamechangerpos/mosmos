@@ -1,6 +1,7 @@
 import React, { useRef, useState, useEffect, useLayoutEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ArrowRight, ChevronDown } from 'lucide-react';
+import { useSiteSettings } from '../context/SiteSettingsContext';
 
 interface CinematicHeroProps {
   onExploreClick?: () => void;
@@ -68,6 +69,7 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({
   onExploreClick,
   onPlanTripClick,
 }) => {
+  const { settings } = useSiteSettings();
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [prevIndex, setPrevIndex] = useState<number | null>(null);
   const [isRevealed, setIsRevealed] = useState<boolean>(false);
@@ -278,14 +280,36 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({
       >
         {/* Overline */}
         <span className="text-[10px] sm:text-[11px] uppercase tracking-[0.4em] text-[#B69A68] font-sans font-semibold mb-4">
-          Luxury African Safaris & Global Expeditions
+          {settings.heroSubtitle || 'Luxury African Safaris & Global Expeditions'}
         </span>
 
         {/* Main Title */}
         <h1 className="font-serif text-4xl sm:text-6xl md:text-7xl lg:text-[5.5rem] font-light tracking-[0.08em] uppercase text-white leading-[0.95] mb-4">
-          MOS MOS{' '}
-          <span className="font-light italic text-[#D9D0C2] tracking-[0.12em]">Safaris</span>
+          {settings.heroTitle ? (
+            <span>{settings.heroTitle}</span>
+          ) : (
+            <>
+              MOS MOS{' '}
+              <span className="font-light italic text-[#D9D0C2] tracking-[0.12em]">Safaris</span>
+            </>
+          )}
         </h1>
+
+        {/* Boost Slogan (if configured) */}
+        {settings.boostSlogan && (
+          <div className="max-w-2xl mx-auto mb-4 px-4 py-1.5 bg-[#B69A68]/20 border border-[#B69A68]/40 rounded-full backdrop-blur-xs">
+            <p className="text-[11px] sm:text-xs text-[#F7F4ED] font-medium tracking-wide">
+              {settings.boostSlogan}
+            </p>
+          </div>
+        )}
+
+        {/* Hero Body Text (if configured) */}
+        {settings.heroBodyText && (
+          <p className="text-xs sm:text-sm text-[#D9D0C2]/85 font-light max-w-xl mx-auto mb-5 leading-relaxed">
+            {settings.heroBodyText}
+          </p>
+        )}
 
         {/* Subtitle — rotates with video */}
         <AnimatePresence mode="wait">

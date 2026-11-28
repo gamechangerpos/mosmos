@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
+import { useSiteSettings } from '../../context/SiteSettingsContext';
 
 export const FloatingWhatsApp: React.FC = () => {
+  const { settings } = useSiteSettings();
   const [isHovered, setIsHovered] = useState(false);
-  const whatsappUrl = 'https://wa.me/256782844193';
+  const cleanNumber = (settings.whatsappNumber || '+256782844193').replace(/[^0-9]/g, '');
+  const whatsappUrl = `https://wa.me/${cleanNumber}`;
 
   return (
     <aside

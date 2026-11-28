@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { AuthProvider } from './context/AuthContext';
+import { SiteSettingsProvider } from './context/SiteSettingsContext';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { FloatingWhatsApp } from './components/common/FloatingWhatsApp';
@@ -209,21 +210,23 @@ export default function App() {
 
   return (
     <AuthProvider>
-      <div className="min-h-screen flex flex-col bg-[#F7F4ED] text-[#20221F]">
-        {/* Hide public fixed header, footer, and WhatsApp widget on Admin portal */}
-        {!isAdminRoute && (
-          <Header
-            currentPath={currentPath}
-            onNavigate={navigate}
-            isVisibleOverHero={isHeaderVisibleOverHero}
-          />
-        )}
-        <main className="flex-1">
-          {renderCurrentRoute()}
-        </main>
-        {!isAdminRoute && <Footer onNavigate={navigate} />}
-        {!isAdminRoute && <FloatingWhatsApp />}
-      </div>
+      <SiteSettingsProvider>
+        <div className="min-h-screen flex flex-col bg-[#F7F4ED] text-[#20221F]">
+          {/* Hide public fixed header, footer, and WhatsApp widget on Admin portal */}
+          {!isAdminRoute && (
+            <Header
+              currentPath={currentPath}
+              onNavigate={navigate}
+              isVisibleOverHero={isHeaderVisibleOverHero}
+            />
+          )}
+          <main className="flex-1">
+            {renderCurrentRoute()}
+          </main>
+          {!isAdminRoute && <Footer onNavigate={navigate} />}
+          {!isAdminRoute && <FloatingWhatsApp />}
+        </div>
+      </SiteSettingsProvider>
     </AuthProvider>
   );
 }

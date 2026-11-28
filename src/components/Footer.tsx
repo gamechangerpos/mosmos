@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { ArrowRight, Compass, ShieldCheck, Mail, MapPin, Phone, CheckCircle } from 'lucide-react';
 import { MarketingService } from '../services/marketingService';
+import { useSiteSettings } from '../context/SiteSettingsContext';
 
 interface FooterProps {
   onNavigate: (path: string) => void;
 }
 
 export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
+  const { settings } = useSiteSettings();
   const [trackRef, setTrackRef] = useState('');
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterSubscribed, setNewsletterSubscribed] = useState(false);
@@ -228,34 +230,46 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               <div className="flex items-start gap-2">
                 <MapPin className="w-3.5 h-3.5 text-[#B69A68] shrink-0 mt-0.5" />
                 <div>
-                  <span className="text-[11px] font-medium text-white block">Uganda Office:</span>
-                  <span>Gaba Road, next to Kampala International University, Kampala, Uganda</span>
+                  <span className="text-[11px] font-medium text-white block">Physical Headquarters:</span>
+                  <span>{settings.physicalAddress || 'Gaba Road, next to Kampala International University, Kampala, Uganda'}</span>
                 </div>
               </div>
-              <div className="flex items-start gap-2">
-                <MapPin className="w-3.5 h-3.5 text-[#B69A68] shrink-0 mt-0.5" />
-                <div>
-                  <span className="text-[11px] font-medium text-white block">Kenya Office:</span>
-                  <span>Mamboleo, Kisumu, Kenya</span>
+              {settings.canadianBase && (
+                <div className="flex items-start gap-2">
+                  <MapPin className="w-3.5 h-3.5 text-[#B69A68] shrink-0 mt-0.5" />
+                  <div>
+                    <span className="text-[11px] font-medium text-white block">Regional Operations:</span>
+                    <span>{settings.canadianBase}</span>
+                  </div>
                 </div>
-              </div>
+              )}
               <div className="flex items-center gap-2 pt-1 flex-wrap text-[11px]">
                 <Phone className="w-3.5 h-3.5 text-[#B69A68] shrink-0" />
-                <a href="tel:+256782844193" className="hover:text-[#B69A68] transition-colors">
-                  UG: +256 782 844 193
+                <a href={`tel:${(settings.primaryPhoneUganda || '+256782844193').replace(/\s+/g, '')}`} className="hover:text-[#B69A68] transition-colors">
+                  UG: {settings.primaryPhoneUganda || '+256 782 844 193'}
                 </a>
-                <span className="text-white/20">|</span>
-                <a href="tel:+254798277447" className="hover:text-[#B69A68] transition-colors">
-                  KE: +254 798 277 447
-                </a>
-                <span className="text-white/20">|</span>
-                <a href="https://wa.me/256782844193" target="_blank" rel="noopener noreferrer" className="hover:text-[#B69A68] transition-colors underline decoration-[#B69A68]/40">
-                  WhatsApp: +256 782 844 193
-                </a>
+                {settings.secondaryPhoneUganda && (
+                  <>
+                    <span className="text-white/20">|</span>
+                    <a href={`tel:${settings.secondaryPhoneUganda.replace(/\s+/g, '')}`} className="hover:text-[#B69A68] transition-colors">
+                      KE: {settings.secondaryPhoneUganda}
+                    </a>
+                  </>
+                )}
+                {settings.whatsappNumber && (
+                  <>
+                    <span className="text-white/20">|</span>
+                    <a href={`https://wa.me/${settings.whatsappNumber.replace(/[^0-9]/g, '')}`} target="_blank" rel="noopener noreferrer" className="hover:text-[#B69A68] transition-colors underline decoration-[#B69A68]/40">
+                      WhatsApp: {settings.whatsappNumber}
+                    </a>
+                  </>
+                )}
               </div>
               <div className="flex items-center gap-2 pt-0.5">
                 <Mail className="w-3.5 h-3.5 text-[#B69A68] shrink-0" />
-                <span>inquiries@mosmossafaris.com</span>
+                <a href={`mailto:${settings.primaryEmail || 'inquiries@mosmossafaris.com'}`} className="hover:text-[#B69A68] transition-colors">
+                  {settings.primaryEmail || 'inquiries@mosmossafaris.com'}
+                </a>
               </div>
             </div>
           </div>

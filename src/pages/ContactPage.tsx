@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { StorageService } from '../services/storageService';
 import { FirestoreService } from '../services/firestoreService';
+import { useSiteSettings } from '../context/SiteSettingsContext';
 import { Mail, Phone, MapPin, Send, Check, MessageSquare, Clock } from 'lucide-react';
 
 interface ContactPageProps {
@@ -8,6 +9,7 @@ interface ContactPageProps {
 }
 
 export const ContactPage: React.FC<ContactPageProps> = ({ onNavigate }) => {
+  const { settings } = useSiteSettings();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -152,37 +154,39 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onNavigate }) => {
                 <div className="flex items-start gap-3">
                   <MapPin className="w-4 h-4 text-[#78634B] shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-semibold text-[#20221F] block mb-0.5">Uganda Office & Expeditions Base</span>
+                    <span className="font-semibold text-[#20221F] block mb-0.5">Physical Headquarters</span>
                     <p className="font-light leading-relaxed">
-                      Gaba Road, next to Kampala International University<br />
-                      Kampala, Uganda · East Africa
+                      {settings.physicalAddress || 'Gaba Road, next to Kampala International University, Kampala, Uganda · East Africa'}
                     </p>
                   </div>
                 </div>
 
-                {/* Kenya Office */}
-                <div className="flex items-start gap-3">
-                  <MapPin className="w-4 h-4 text-[#78634B] shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-semibold text-[#20221F] block mb-0.5">Kenya Regional Office</span>
-                    <p className="font-light leading-relaxed">
-                      Mamboleo, Kisumu, Kenya<br />
-                      East African Transit & Safari Desk
-                    </p>
+                {/* Regional Base */}
+                {settings.canadianBase && (
+                  <div className="flex items-start gap-3">
+                    <MapPin className="w-4 h-4 text-[#78634B] shrink-0 mt-0.5" />
+                    <div>
+                      <span className="font-semibold text-[#20221F] block mb-0.5">Regional Expeditions Desk</span>
+                      <p className="font-light leading-relaxed">
+                        {settings.canadianBase}
+                      </p>
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* Email Dispatch */}
                 <div className="flex items-start gap-3">
                   <Mail className="w-4 h-4 text-[#78634B] shrink-0 mt-0.5" />
                   <div>
                     <span className="font-semibold text-[#20221F] block mb-0.5">Official Inquiries & Dispatch</span>
-                    <a href="mailto:inquiries@mosmossafaris.com" className="font-light block hover:text-[#78634B] transition-colors">
-                      inquiries@mosmossafaris.com
+                    <a href={`mailto:${settings.primaryEmail || 'inquiries@mosmossafaris.com'}`} className="font-light block hover:text-[#78634B] transition-colors">
+                      {settings.primaryEmail || 'inquiries@mosmossafaris.com'}
                     </a>
-                    <a href="mailto:reservations@mosmossafaris.com" className="font-light text-[#20221F]/60 block hover:text-[#78634B] transition-colors">
-                      reservations@mosmossafaris.com
-                    </a>
+                    {settings.notificationEmail && settings.notificationEmail !== settings.primaryEmail && (
+                      <a href={`mailto:${settings.notificationEmail}`} className="font-light text-[#20221F]/60 block hover:text-[#78634B] transition-colors">
+                        {settings.notificationEmail}
+                      </a>
+                    )}
                   </div>
                 </div>
 
@@ -194,22 +198,29 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onNavigate }) => {
                     <div className="space-y-1.5 font-light">
                       <div className="flex items-center gap-2">
                         <span className="font-medium text-[#78634B]">Uganda:</span>
-                        <a href="tel:+256782844193" className="hover:text-[#78634B] transition-colors underline decoration-[#78634B]/30">
-                          +256 782 844 193
+                        <a href={`tel:${(settings.primaryPhoneUganda || '+256782844193').replace(/\s+/g, '')}`} className="hover:text-[#78634B] transition-colors underline decoration-[#78634B]/30">
+                          {settings.primaryPhoneUganda || '+256 782 844 193'}
                         </a>
-                        <a href="https://wa.me/256782844193" target="_blank" rel="noopener noreferrer" className="text-[10px] uppercase font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 hover:bg-emerald-100">
+                        <a href={`https://wa.me/${(settings.whatsappNumber || '+256782844193').replace(/[^0-9]/g, '')}`} target="_blank" rel="noopener noreferrer" className="text-[10px] uppercase font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 hover:bg-emerald-100">
                           WhatsApp
                         </a>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-[#78634B]">Kenya:</span>
-                        <a href="tel:+254798277447" className="hover:text-[#78634B] transition-colors underline decoration-[#78634B]/30">
-                          +254 798 277 447
-                        </a>
-                        <a href="https://wa.me/254798277447" target="_blank" rel="noopener noreferrer" className="text-[10px] uppercase font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 hover:bg-emerald-100">
-                          WhatsApp
-                        </a>
-                      </div>
+                      {settings.secondaryPhoneUganda && (
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium text-[#78634B]">Regional:</span>
+                          <a href={`tel:${settings.secondaryPhoneUganda.replace(/\s+/g, '')}`} className="hover:text-[#78634B] transition-colors underline decoration-[#78634B]/30">
+                            {settings.secondaryPhoneUganda}
+                          </a>
+                        </div>
+                      )}
+                      {settings.canadaPhone && (
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium text-[#78634B]">Global:</span>
+                          <a href={`tel:${settings.canadaPhone.replace(/\s+/g, '')}`} className="hover:text-[#78634B] transition-colors underline decoration-[#78634B]/30">
+                            {settings.canadaPhone}
+                          </a>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -219,7 +230,7 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onNavigate }) => {
                   <Clock className="w-4 h-4 text-[#78634B] shrink-0 mt-0.5" />
                   <div>
                     <span className="font-semibold text-[#20221F] block mb-0.5">Desk Operational Hours</span>
-                    <p className="font-light">Monday – Saturday: 07:30 – 19:30 EAT (UTC+3)</p>
+                    <p className="font-light">{settings.workingHours || 'Monday – Saturday: 07:30 – 19:30 EAT (UTC+3)'}</p>
                     <p className="font-light text-[#20221F]/60">Emergency on-tour dispatch: 24/7 continuous</p>
                   </div>
                 </div>

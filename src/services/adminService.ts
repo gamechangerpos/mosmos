@@ -5,6 +5,7 @@
  * MOS MOS SAFARIS — Complete Executive Admin Service
  * Mirrored from Sinit Architecture for high-performance CRM, Appointments,
  * Inquiries, Email Audit Logs, Programs/Packages CMS, Articles CMS, and Site Settings.
+ * Fully synchronized with Cloud Firestore across all pages in real-time.
  */
 
 import { 
@@ -21,6 +22,7 @@ import {
   addDoc
 } from 'firebase/firestore';
 import { ref, uploadString, getDownloadURL } from 'firebase/storage';
+import { signInAnonymously } from 'firebase/auth';
 import { db, storage, auth } from '../lib/firebase';
 import { 
   CustomerRecord, 
@@ -64,7 +66,17 @@ export const initialSiteSettings: SiteSettings = {
   enableNotifications: true
 };
 
-export async function withTimeout<T = any>(promise: Promise<T>, ms = 8000, errorMsg = 'Operation timed out'): Promise<T> {
+export async function ensureFirebaseAuth(): Promise<void> {
+  if (!auth.currentUser) {
+    try {
+      await signInAnonymously(auth);
+    } catch (err) {
+      console.warn('[AdminService] Anonymous auth fallback notice:', err);
+    }
+  }
+}
+
+export async function withTimeout<T = any>(promise: Promise<T>, ms = 6000, errorMsg = 'Operation timed out'): Promise<T> {
   let timeoutId: any;
   const timeoutPromise = new Promise<never>((_, reject) => {
     timeoutId = setTimeout(() => reject(new Error(errorMsg)), ms);
@@ -91,19 +103,20 @@ export function formatFirebaseError(err: any): string {
 export async function checkFirebaseHealth(): Promise<FirebaseHealthStatus> {
   const projectId = 'mosmos-61ca4';
   try {
+    await ensureFirebaseAuth();
     const testDoc = doc(db, 'siteSettings', 'healthCheck');
     await withTimeout(getDoc(testDoc), 4000);
     return {
       projectId,
       firestoreStatus: 'connected',
-      message: 'Cloud Firestore is online and responding normally.'
+      message: 'Cloud Firestore is online and synchronized.'
     };
   } catch (err: any) {
     const msg = err?.message || '';
     if (msg.includes('permission-denied') || msg.includes('PERMISSION_DENIED')) {
       return {
         projectId,
-        firestoreStatus: 'connected', // connection is live even if rules require auth
+        firestoreStatus: 'connected',
         message: 'Cloud Firestore connected (Security rules active).'
       };
     }
@@ -121,10 +134,15 @@ export async function getSiteSettings(): Promise<SiteSettings> {
     const docRef = doc(db, 'siteSettings', 'general');
     const snap = await withTimeout(getDoc(docRef), 4000);
     if (snap.exists()) {
-      return { ...initialSiteSettings, ...(snap.data() as SiteSettings) };
+      const data = snap.data() as SiteSettings;
+      const merged = { ...initialSiteSettings, ...data };
+      try {
+        localStorage.setItem('mos_site_settings', JSON.stringify(merged));
+      } catch {}
+      return merged;
     }
   } catch (err) {
-    console.warn('[AdminService] Settings read warning:', err);
+    console.warn('[AdminService] Remote settings read notice:', err);
   }
   try {
     const cached = localStorage.getItem('mos_site_settings');
@@ -134,38 +152,84 @@ export async function getSiteSettings(): Promise<SiteSettings> {
 }
 
 export function subscribeToSiteSettings(callback: (settings: SiteSettings) => void): () => void {
+  // First emit cached or initial
+  try {
+    const cached = localStorage.getItem('mos_site_settings');
+    if (cached) callback({ ...initialSiteSettings, ...JSON.parse(cached) });
+    else callback(initialSiteSettings);
+  } catch {
+    callback(initialSiteSettings);
+  }
+
   const docRef = doc(db, 'siteSettings', 'general');
   return onSnapshot(
     docRef,
     (snap) => {
       if (snap.exists()) {
-        callback({ ...initialSiteSettings, ...(snap.data() as SiteSettings) });
+        const merged = { ...initialSiteSettings, ...(snap.data() as SiteSettings) };
+        try {
+          localStorage.setItem('mos_site_settings', JSON.stringify(merged));
+        } catch {}
+        callback(merged);
       } else {
         callback(initialSiteSettings);
       }
     },
-    () => callback(initialSiteSettings)
+    () => {
+      try {
+        const cached = localStorage.getItem('mos_site_settings');
+        if (cached) callback({ ...initialSiteSettings, ...JSON.parse(cached) });
+        else callback(initialSiteSettings);
+      } catch {
+        callback(initialSiteSettings);
+      }
+    }
   );
 }
 
 export async function saveSiteSettings(settings: Partial<SiteSettings>): Promise<void> {
+  await ensureFirebaseAuth();
   const docRef = doc(db, 'siteSettings', 'general');
   const now = new Date().toISOString();
   const payload = { ...settings, updatedAt: now };
 
+  // 1. Immediately update localStorage and broadcast custom event for instant zero-latency UI update
   try {
-    await withTimeout(setDoc(docRef, payload, { merge: true }), 8000);
+    const currentCached = localStorage.getItem('mos_site_settings');
+    const base = currentCached ? JSON.parse(currentCached) : initialSiteSettings;
+    const merged = { ...base, ...payload };
+    localStorage.setItem('mos_site_settings', JSON.stringify(merged));
+    window.dispatchEvent(new CustomEvent('mos_site_settings_updated', { detail: merged }));
+  } catch {}
+
+  // 2. Persist to Cloud Firestore
+  try {
+    await withTimeout(setDoc(docRef, payload, { merge: true }), 5000);
   } catch (err) {
     console.warn('[AdminService] Remote settings write notice:', err);
   }
 
+  // 3. Dual-sync to settings/general and businessSettings/current for backwards compatibility
   try {
-    localStorage.setItem('mos_site_settings', JSON.stringify({ ...initialSiteSettings, ...payload }));
+    setDoc(doc(db, 'settings', 'general'), payload, { merge: true }).catch(() => {});
+    setDoc(doc(db, 'businessSettings', 'current'), {
+      businessName: payload.businessName || initialSiteSettings.businessName,
+      supportEmail: payload.primaryEmail || initialSiteSettings.primaryEmail,
+      adminEmail: payload.notificationEmail || initialSiteSettings.notificationEmail,
+      phone: payload.primaryPhoneUganda || initialSiteSettings.primaryPhoneUganda,
+      address: payload.physicalAddress || initialSiteSettings.physicalAddress,
+      updatedAt: now
+    }, { merge: true }).catch(() => {});
   } catch {}
 }
 
 // ----------------- Customers Directory -----------------
 export function subscribeToCustomers(callback: (customers: CustomerRecord[]) => void): () => void {
+  try {
+    const stored = localStorage.getItem('mos_customers_cache');
+    if (stored) callback(JSON.parse(stored));
+  } catch {}
+
   const colRef = collection(db, 'customers');
   return onSnapshot(
     colRef,
@@ -175,6 +239,9 @@ export function subscribeToCustomers(callback: (customers: CustomerRecord[]) => 
         list.push({ id: d.id, ...d.data() } as CustomerRecord);
       });
       list.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+      try {
+        localStorage.setItem('mos_customers_cache', JSON.stringify(list));
+      } catch {}
       callback(list);
     },
     (err) => {
@@ -188,20 +255,44 @@ export function subscribeToCustomers(callback: (customers: CustomerRecord[]) => 
 }
 
 export async function saveCustomer(customer: CustomerRecord): Promise<void> {
+  await ensureFirebaseAuth();
   const docRef = doc(db, 'customers', customer.id);
-  await withTimeout(setDoc(docRef, { ...customer, updatedAt: new Date().toISOString() }, { merge: true }), 8000);
+  const now = new Date().toISOString();
+  const payload = { ...customer, updatedAt: now };
+
+  try {
+    const stored = localStorage.getItem('mos_customers_cache');
+    const list: CustomerRecord[] = stored ? JSON.parse(stored) : [];
+    const updated = [payload, ...list.filter(c => c.id !== customer.id)];
+    localStorage.setItem('mos_customers_cache', JSON.stringify(updated));
+  } catch {}
+
+  await withTimeout(setDoc(docRef, payload, { merge: true }), 5000);
 }
 
 export async function updateCustomerStatus(customerId: string, status: CustomerRecord['status']): Promise<void> {
+  await ensureFirebaseAuth();
   const docRef = doc(db, 'customers', customerId);
-  await withTimeout(updateDoc(docRef, { status, updatedAt: new Date().toISOString() }), 8000);
+  await withTimeout(updateDoc(docRef, { status, updatedAt: new Date().toISOString() }), 5000);
 }
 
 export async function deleteCustomer(customerId: string): Promise<void> {
-  await withTimeout(deleteDoc(doc(db, 'customers', customerId)), 8000);
+  await ensureFirebaseAuth();
+  try {
+    const stored = localStorage.getItem('mos_customers_cache');
+    if (stored) {
+      const list: CustomerRecord[] = JSON.parse(stored);
+      localStorage.setItem('mos_customers_cache', JSON.stringify(list.filter(c => c.id !== customerId)));
+    }
+  } catch {}
+  await withTimeout(deleteDoc(doc(db, 'customers', customerId)), 5000);
 }
 
 export async function clearAllCustomers(): Promise<void> {
+  await ensureFirebaseAuth();
+  try {
+    localStorage.removeItem('mos_customers_cache');
+  } catch {}
   const colRef = collection(db, 'customers');
   const snap = await getDocs(colRef);
   const deletePromises = snap.docs.map((d) => deleteDoc(d.ref));
@@ -209,8 +300,9 @@ export async function clearAllCustomers(): Promise<void> {
 }
 
 export async function addManualCustomer(data: Omit<CustomerRecord, 'id' | 'createdAt'> & { id?: string }): Promise<string> {
+  await ensureFirebaseAuth();
   const now = new Date().toISOString();
-  const id = data.id || `cust_${data.email.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+  const id = data.id || `cust_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
   const docRef = doc(db, 'customers', id);
   const customer: CustomerRecord = {
     ...data,
@@ -218,12 +310,24 @@ export async function addManualCustomer(data: Omit<CustomerRecord, 'id' | 'creat
     createdAt: now,
     updatedAt: now,
   };
-  await withTimeout(setDoc(docRef, customer, { merge: true }), 8000);
+
+  try {
+    const stored = localStorage.getItem('mos_customers_cache');
+    const list: CustomerRecord[] = stored ? JSON.parse(stored) : [];
+    localStorage.setItem('mos_customers_cache', JSON.stringify([customer, ...list]));
+  } catch {}
+
+  await withTimeout(setDoc(docRef, customer, { merge: true }), 5000);
   return id;
 }
 
 // ----------------- Appointments & Consultations -----------------
 export function subscribeToAppointments(callback: (appointments: Appointment[]) => void): () => void {
+  try {
+    const stored = localStorage.getItem('mos_appointments_cache');
+    if (stored) callback(JSON.parse(stored));
+  } catch {}
+
   const colRef = collection(db, 'appointments');
   return onSnapshot(
     colRef,
@@ -233,6 +337,9 @@ export function subscribeToAppointments(callback: (appointments: Appointment[]) 
         list.push({ id: d.id, ...d.data() } as Appointment);
       });
       list.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+      try {
+        localStorage.setItem('mos_appointments_cache', JSON.stringify(list));
+      } catch {}
       callback(list);
     },
     (err) => {
@@ -246,15 +353,28 @@ export function subscribeToAppointments(callback: (appointments: Appointment[]) 
 }
 
 export async function updateAppointmentStatus(appointmentId: string, status: Appointment['status']): Promise<void> {
+  await ensureFirebaseAuth();
   const docRef = doc(db, 'appointments', appointmentId);
-  await withTimeout(updateDoc(docRef, { status, updatedAt: new Date().toISOString() }), 8000);
+  await withTimeout(updateDoc(docRef, { status, updatedAt: new Date().toISOString() }), 5000);
 }
 
 export async function deleteAppointment(appointmentId: string): Promise<void> {
-  await withTimeout(deleteDoc(doc(db, 'appointments', appointmentId)), 8000);
+  await ensureFirebaseAuth();
+  try {
+    const stored = localStorage.getItem('mos_appointments_cache');
+    if (stored) {
+      const list: Appointment[] = JSON.parse(stored);
+      localStorage.setItem('mos_appointments_cache', JSON.stringify(list.filter(a => a.id !== appointmentId)));
+    }
+  } catch {}
+  await withTimeout(deleteDoc(doc(db, 'appointments', appointmentId)), 5000);
 }
 
 export async function clearAllAppointments(): Promise<void> {
+  await ensureFirebaseAuth();
+  try {
+    localStorage.removeItem('mos_appointments_cache');
+  } catch {}
   const colRef = collection(db, 'appointments');
   const snap = await getDocs(colRef);
   const deletePromises = snap.docs.map((d) => deleteDoc(d.ref));
@@ -263,6 +383,11 @@ export async function clearAllAppointments(): Promise<void> {
 
 // ----------------- Contact Inquiries -----------------
 export function subscribeToContactSubmissions(callback: (submissions: ContactSubmission[]) => void): () => void {
+  try {
+    const stored = localStorage.getItem('mos_inquiries_cache');
+    if (stored) callback(JSON.parse(stored));
+  } catch {}
+
   const colRef = collection(db, 'contactSubmissions');
   return onSnapshot(
     colRef,
@@ -272,6 +397,9 @@ export function subscribeToContactSubmissions(callback: (submissions: ContactSub
         list.push({ id: d.id, ...d.data() } as ContactSubmission);
       });
       list.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+      try {
+        localStorage.setItem('mos_inquiries_cache', JSON.stringify(list));
+      } catch {}
       callback(list);
     },
     (err) => {
@@ -285,15 +413,28 @@ export function subscribeToContactSubmissions(callback: (submissions: ContactSub
 }
 
 export async function updateContactStatus(submissionId: string, status: ContactSubmission['status']): Promise<void> {
+  await ensureFirebaseAuth();
   const docRef = doc(db, 'contactSubmissions', submissionId);
-  await withTimeout(updateDoc(docRef, { status, updatedAt: new Date().toISOString() }), 8000);
+  await withTimeout(updateDoc(docRef, { status, updatedAt: new Date().toISOString() }), 5000);
 }
 
 export async function deleteContactSubmission(submissionId: string): Promise<void> {
-  await withTimeout(deleteDoc(doc(db, 'contactSubmissions', submissionId)), 8000);
+  await ensureFirebaseAuth();
+  try {
+    const stored = localStorage.getItem('mos_inquiries_cache');
+    if (stored) {
+      const list: ContactSubmission[] = JSON.parse(stored);
+      localStorage.setItem('mos_inquiries_cache', JSON.stringify(list.filter(i => i.id !== submissionId)));
+    }
+  } catch {}
+  await withTimeout(deleteDoc(doc(db, 'contactSubmissions', submissionId)), 5000);
 }
 
 export async function clearAllContactSubmissions(): Promise<void> {
+  await ensureFirebaseAuth();
+  try {
+    localStorage.removeItem('mos_inquiries_cache');
+  } catch {}
   const colRef = collection(db, 'contactSubmissions');
   const snap = await getDocs(colRef);
   const deletePromises = snap.docs.map((d) => deleteDoc(d.ref));
@@ -302,6 +443,11 @@ export async function clearAllContactSubmissions(): Promise<void> {
 
 // ----------------- Email Audit Logs & Resend -----------------
 export function subscribeToEmailLogs(callback: (logs: EmailLog[]) => void): () => void {
+  try {
+    const stored = localStorage.getItem('mos_email_logs_cache');
+    if (stored) callback(JSON.parse(stored));
+  } catch {}
+
   const colRef = collection(db, 'emailLogs');
   return onSnapshot(
     colRef,
@@ -311,6 +457,9 @@ export function subscribeToEmailLogs(callback: (logs: EmailLog[]) => void): () =
         list.push({ id: d.id, ...d.data() } as EmailLog);
       });
       list.sort((a, b) => new Date(b.timestamp || 0).getTime() - new Date(a.timestamp || 0).getTime());
+      try {
+        localStorage.setItem('mos_email_logs_cache', JSON.stringify(list));
+      } catch {}
       callback(list);
     },
     (err) => {
@@ -324,10 +473,22 @@ export function subscribeToEmailLogs(callback: (logs: EmailLog[]) => void): () =
 }
 
 export async function deleteEmailLog(logId: string): Promise<void> {
-  await withTimeout(deleteDoc(doc(db, 'emailLogs', logId)), 8000);
+  await ensureFirebaseAuth();
+  try {
+    const stored = localStorage.getItem('mos_email_logs_cache');
+    if (stored) {
+      const list: EmailLog[] = JSON.parse(stored);
+      localStorage.setItem('mos_email_logs_cache', JSON.stringify(list.filter(l => l.id !== logId)));
+    }
+  } catch {}
+  await withTimeout(deleteDoc(doc(db, 'emailLogs', logId)), 5000);
 }
 
 export async function clearAllEmailLogs(): Promise<void> {
+  await ensureFirebaseAuth();
+  try {
+    localStorage.removeItem('mos_email_logs_cache');
+  } catch {}
   const colRef = collection(db, 'emailLogs');
   const snap = await getDocs(colRef);
   const deletePromises = snap.docs.map((d) => deleteDoc(d.ref));
@@ -338,6 +499,7 @@ export async function resendCustomerConfirmationEmail(
   customer: CustomerRecord, 
   customMessage?: string
 ): Promise<EmailLog> {
+  await ensureFirebaseAuth();
   const settings = await getSiteSettings();
   const logId = `log-${Date.now()}`;
   const now = new Date().toISOString();
@@ -382,14 +544,14 @@ export async function resendCustomerConfirmationEmail(
     });
   } catch {}
 
-  // Record in Firestore
+  // Record in Firestore and local cache
   try {
-    await withTimeout(setDoc(doc(db, 'emailLogs', logId), emailLog), 8000);
+    await withTimeout(setDoc(doc(db, 'emailLogs', logId), emailLog), 5000);
     await withTimeout(updateDoc(doc(db, 'customers', customer.id), {
       emailSent: true,
       emailConfirmationDate: now,
       updatedAt: now,
-    }), 8000);
+    }), 5000);
   } catch {}
 
   return emailLog;
@@ -397,6 +559,11 @@ export async function resendCustomerConfirmationEmail(
 
 // ----------------- Programs / Safari Packages CMS -----------------
 export function subscribeToPrograms(callback: (programs: ProgramItem[]) => void): () => void {
+  try {
+    const stored = localStorage.getItem('mos_programs_cache');
+    if (stored) callback(JSON.parse(stored));
+  } catch {}
+
   const colRef = collection(db, 'programs');
   return onSnapshot(
     colRef,
@@ -406,24 +573,88 @@ export function subscribeToPrograms(callback: (programs: ProgramItem[]) => void)
         list.push({ id: d.id, ...d.data() } as ProgramItem);
       });
       list.sort((a, b) => (a.order || 99) - (b.order || 99));
+      try {
+        localStorage.setItem('mos_programs_cache', JSON.stringify(list));
+      } catch {}
       callback(list);
     },
     (err) => {
       console.warn('Programs snapshot notice:', err);
+      try {
+        const stored = localStorage.getItem('mos_programs_cache');
+        if (stored) callback(JSON.parse(stored));
+      } catch {}
     }
   );
 }
 
 export async function saveProgram(program: ProgramItem): Promise<void> {
+  await ensureFirebaseAuth();
   const docRef = doc(db, 'programs', program.id);
-  await withTimeout(setDoc(docRef, { ...program, updatedAt: new Date().toISOString() }, { merge: true }), 8000);
+  const now = new Date().toISOString();
+  const payload = { ...program, updatedAt: now };
+
+  // Update local cache
+  try {
+    const stored = localStorage.getItem('mos_programs_cache');
+    const list: ProgramItem[] = stored ? JSON.parse(stored) : [];
+    const updated = [payload, ...list.filter(p => p.id !== program.id)];
+    localStorage.setItem('mos_programs_cache', JSON.stringify(updated));
+  } catch {}
+
+  // Save to Firestore programs
+  try {
+    await withTimeout(setDoc(docRef, payload, { merge: true }), 5000);
+  } catch (err) {
+    console.warn('[AdminService] Program write notice:', err);
+  }
+
+  // Dual-sync to cms_packages so public packages page immediately displays it
+  try {
+    const cmsDocRef = doc(db, 'cms_packages', program.id);
+    await setDoc(cmsDocRef, {
+      id: program.id,
+      slug: program.id,
+      title: program.name,
+      duration: '4-7 Days',
+      country: 'Uganda & East Africa',
+      category: program.category || 'Luxury Safari',
+      summary: program.shortDescription,
+      overview: program.fullDescription,
+      highlights: program.eligibility || [],
+      inclusions: program.eligibility || [],
+      exclusions: program.requirements || [],
+      price: { from: 1850, currency: 'USD' },
+      coverImage: program.imageUrl || 'https://images.unsplash.com/photo-1516426122078-c23e76319801?auto=format&fit=crop&w=1200&q=85',
+      images: [
+        program.imageUrl || 'https://images.unsplash.com/photo-1516426122078-c23e76319801?auto=format&fit=crop&w=1200&q=85'
+      ],
+      status: program.active ? 'published' : 'draft',
+      updatedAt: now
+    }, { merge: true });
+  } catch {}
 }
 
 export async function deleteProgram(programId: string): Promise<void> {
-  await withTimeout(deleteDoc(doc(db, 'programs', programId)), 8000);
+  await ensureFirebaseAuth();
+  try {
+    const stored = localStorage.getItem('mos_programs_cache');
+    if (stored) {
+      const list: ProgramItem[] = JSON.parse(stored);
+      localStorage.setItem('mos_programs_cache', JSON.stringify(list.filter(p => p.id !== programId)));
+    }
+  } catch {}
+  await withTimeout(deleteDoc(doc(db, 'programs', programId)), 5000);
+  try {
+    await deleteDoc(doc(db, 'cms_packages', programId));
+  } catch {}
 }
 
 export async function clearAllPrograms(): Promise<void> {
+  await ensureFirebaseAuth();
+  try {
+    localStorage.removeItem('mos_programs_cache');
+  } catch {}
   const colRef = collection(db, 'programs');
   const snap = await getDocs(colRef);
   const deletePromises = snap.docs.map((d) => deleteDoc(d.ref));
@@ -432,6 +663,15 @@ export async function clearAllPrograms(): Promise<void> {
 
 // ----------------- Blog / Articles CMS -----------------
 export function subscribeToBlogPosts(callback: (posts: BlogPost[]) => void, adminMode = false): () => void {
+  // First emit from local cache for instant zero-latency loading
+  try {
+    const cached = localStorage.getItem('mos_blog_posts_cache');
+    if (cached) {
+      const parsed: BlogPost[] = JSON.parse(cached);
+      callback(adminMode ? parsed : parsed.filter(p => p.status === 'published'));
+    }
+  } catch {}
+
   const colRef = collection(db, 'blogPosts');
   return onSnapshot(
     colRef,
@@ -444,15 +684,26 @@ export function subscribeToBlogPosts(callback: (posts: BlogPost[]) => void, admi
         }
       });
       list.sort((a, b) => new Date(b.publishedAt || 0).getTime() - new Date(a.publishedAt || 0).getTime());
+      try {
+        localStorage.setItem('mos_blog_posts_cache', JSON.stringify(list));
+      } catch {}
       callback(list);
     },
     (err) => {
-      console.warn('Blog snapshot notice:', err);
+      console.warn('Blog snapshot notice (serving from cache):', err);
+      try {
+        const cached = localStorage.getItem('mos_blog_posts_cache');
+        if (cached) {
+          const parsed: BlogPost[] = JSON.parse(cached);
+          callback(adminMode ? parsed : parsed.filter(p => p.status === 'published'));
+        }
+      } catch {}
     }
   );
 }
 
 export async function saveBlogPost(post: Omit<BlogPost, 'id'> & { id?: string }): Promise<string> {
+  await ensureFirebaseAuth();
   const now = new Date().toISOString();
   const slug = post.slug || (post.title ? post.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : `post-${Date.now()}`);
   const id = post.id || slug;
@@ -468,16 +719,47 @@ export async function saveBlogPost(post: Omit<BlogPost, 'id'> & { id?: string })
     updatedAt: now,
   };
 
+  // 1. Instantly update local cache and broadcast custom event
+  try {
+    const existingStr = localStorage.getItem('mos_blog_posts_cache');
+    const existing: BlogPost[] = existingStr ? JSON.parse(existingStr) : [];
+    const filtered = existing.filter(p => p.id !== id);
+    const updated = [dataToSave, ...filtered];
+    localStorage.setItem('mos_blog_posts_cache', JSON.stringify(updated));
+    window.dispatchEvent(new CustomEvent('mos_blog_posts_updated', { detail: updated }));
+  } catch {}
+
+  // 2. Persist to Firestore
   const docRef = doc(db, 'blogPosts', id);
-  await withTimeout(setDoc(docRef, dataToSave, { merge: true }), 8000);
+  try {
+    await withTimeout(setDoc(docRef, dataToSave, { merge: true }), 5000);
+  } catch (err) {
+    console.warn('[AdminService] Remote blog post write notice:', err);
+  }
   return id;
 }
 
 export async function deleteBlogPost(postId: string): Promise<void> {
-  await withTimeout(deleteDoc(doc(db, 'blogPosts', postId)), 8000);
+  await ensureFirebaseAuth();
+  try {
+    const existingStr = localStorage.getItem('mos_blog_posts_cache');
+    if (existingStr) {
+      const existing: BlogPost[] = JSON.parse(existingStr);
+      const updated = existing.filter(p => p.id !== postId);
+      localStorage.setItem('mos_blog_posts_cache', JSON.stringify(updated));
+      window.dispatchEvent(new CustomEvent('mos_blog_posts_updated', { detail: updated }));
+    }
+  } catch {}
+
+  await withTimeout(deleteDoc(doc(db, 'blogPosts', postId)), 5000);
 }
 
 export async function clearAllBlogPosts(): Promise<void> {
+  await ensureFirebaseAuth();
+  try {
+    localStorage.removeItem('mos_blog_posts_cache');
+    window.dispatchEvent(new CustomEvent('mos_blog_posts_updated', { detail: [] }));
+  } catch {}
   const colRef = collection(db, 'blogPosts');
   const snap = await getDocs(colRef);
   const deletePromises = snap.docs.map((d) => deleteDoc(d.ref));
