@@ -70,11 +70,12 @@ export async function submitFormToBackend(payload: FormSubmissionPayload): Promi
   success: boolean;
   message: string;
   reference?: string;
+  ownerRecipient?: string;
+  clientRecipient?: string;
   adminNotificationRecipient?: string;
   userConfirmationRecipient?: string;
 }> {
   const endpoints = ['/api/submit-form', '/api/inquire'];
-  let lastError: Error | null = null;
 
   for (const endpoint of endpoints) {
     try {
@@ -88,43 +89,35 @@ export async function submitFormToBackend(payload: FormSubmissionPayload): Promi
       });
 
       if (response.ok) {
-        return await response.json();
+        const data = await response.json();
+        return {
+          ...data,
+          adminNotificationRecipient: data.ownerRecipient || data.adminNotificationRecipient,
+          userConfirmationRecipient: data.clientRecipient || data.userConfirmationRecipient,
+        };
       }
 
-      if (response.status === 404 || response.status === 405) {
-        continue;
-      }
-
-      let errorMsg = 'We were unable to submit your request at this time. Please try again.';
-      try {
-        const errData = await response.json();
-        if (errData?.error) errorMsg = errData.error;
-      } catch {}
-      throw new Error(errorMsg);
+      console.warn(`[Email Service] ${endpoint} returned HTTP ${response.status}`);
     } catch (err: any) {
-      if (err.message && err.message.includes('We were unable to submit your request')) {
-        throw err;
-      }
-      lastError = err;
-      console.warn(`[Email Service] Notice on ${endpoint}:`, err?.message);
+      console.warn(`[Email Service] Network notice on ${endpoint}:`, err?.message);
     }
   }
 
-  // Secondary HTTP Relay Fallback (so client submissions never drop even if local backend is offline)
+  // Secondary HTTP Relay Fallback (so client submissions never drop even if serverless endpoint is unreachable)
   try {
     const adminEmail = 'inquiries@mosmossafaris.com';
     const cleanEmail = payload.data.email;
     const cleanName = payload.data.fullName;
     const ref = payload.data.reference || `MMS-2026-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    // 1. Post to primary owner email with autoresponse back to client
+    // Post to primary owner email with autoresponse back to client
     await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(adminEmail)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
       body: JSON.stringify({
         _subject: `New Safari Inquiry from ${cleanName} [${ref}]`,
         _replyto: cleanEmail,
-        _autoresponse: `Dear ${cleanName},\n\nThank you for contacting MOS MOS Safaris. We have received your safari inquiry (Reference: ${ref}). Our Lead Safari Architects in Kampala and Nairobi are preparing your customized expedition proposal and will be in touch within 24 hours.\n\nWarm regards,\nMOS MOS Safaris Expedition Concierge\n+256 782 844 193 | inquiries@mosmossafaris.com`,
+        _autoresponse: `Dear ${cleanName},\n\nThank you for contacting MOS MOS Safaris. We have received your safari inquiry (Reference: ${ref}). Our Lead Safari Architects in Kampala and Nairobi are preparing your customized expedition proposal and will be in touch within 24 hours of working days.\n\nWarm regards,\nMOS MOS Safaris Expedition Concierge\n+256 792 397 899 | +256 782 844 193 | inquiries@mosmossafaris.com`,
         _template: 'table',
         _captcha: 'false',
         'Reference': ref,

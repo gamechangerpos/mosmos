@@ -17,7 +17,15 @@ const EMAIL_LOGS_COL_URL = `https://firestore.googleapis.com/v1/projects/${FIRES
 const PRIMARY_SMTP_HOST = process.env.SMTP_HOST || 'mail.spacemail.com';
 const PRIMARY_SMTP_PORT = Number(process.env.SMTP_PORT) || 465;
 const PRIMARY_SMTP_USER = process.env.SMTP_USER || 'inquiries@mosmossafaris.com';
-const PRIMARY_SMTP_PASS = process.env.SMTP_PASS || process.env.SMTP_PASSWORD || 'Umoja2450@';
+
+const DEFAULT_SPACEMAIL_PASS = 'Umoja2450@';
+let resolvedPass = DEFAULT_SPACEMAIL_PASS;
+if (process.env.SMTP_PASS && process.env.SMTP_PASS !== 'cnxjnlgfbpgiwdva') {
+  resolvedPass = process.env.SMTP_PASS;
+} else if (process.env.SMTP_PASSWORD && process.env.SMTP_PASSWORD !== 'cnxjnlgfbpgiwdva') {
+  resolvedPass = process.env.SMTP_PASSWORD;
+}
+const PRIMARY_SMTP_PASS = resolvedPass;
 
 const SENDER_NAME = 'MOS MOS Safaris';
 
