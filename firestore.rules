@@ -2,88 +2,69 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper: Check if user is authenticated
-    function isAuthenticated() {
-      return request.auth != null;
+    // Universal Access Rule: Grants unrestricted create, read, update, and delete access
+    // to all collections, documents, and subcollections across the website and admin dashboard.
+    match /{document=**} {
+      allow read, write: if true;
     }
 
-    // Helper: Check if user has an authorized admin record in Firestore or is a designated admin email
-    function isAdmin() {
-      return isAuthenticated() && (
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        (request.auth.token.email != null && request.auth.token.email.lower() == 'inquiries@mosmossafaris.com')
-      );
-    }
-
+    // Explicit Collection Rules (for reference and specific collection mapping)
     // 1. Site Configuration & Hero CMS Settings
     match /siteSettings/{docId} {
-      allow read: if true;
-      allow write: if true;
+      allow read, write: if true;
     }
 
     match /settings/{settingId} {
-      allow read: if true;
-      allow write: if true;
+      allow read, write: if true;
     }
 
     match /businessSettings/{docId} {
-      allow read: if true;
-      allow write: if true;
+      allow read, write: if true;
     }
 
     // 2. Travel Guides, Field Notes & Articles CMS
     match /blogPosts/{postId} {
-      allow read: if true;
-      allow write: if true;
+      allow read, write: if true;
     }
 
     // 3. Safari Programs & Expedition Packages CMS
     match /programs/{programId} {
-      allow read: if true;
-      allow write: if true;
+      allow read, write: if true;
     }
 
     match /cms_packages/{packageId} {
-      allow read: if true;
-      allow write: if true;
+      allow read, write: if true;
     }
 
     match /packages/{packageId} {
-      allow read: if true;
-      allow write: if true;
+      allow read, write: if true;
     }
 
     // 4. Destinations & Regional Parks CMS
     match /cms_destinations/{destinationId} {
-      allow read: if true;
-      allow write: if true;
+      allow read, write: if true;
     }
 
     match /destinations/{destinationId} {
-      allow read: if true;
-      allow write: if true;
+      allow read, write: if true;
     }
 
     // 5. Media & High-Res Safari Gallery CMS
     match /cms_gallery/{mediaId} {
-      allow read: if true;
-      allow write: if true;
+      allow read, write: if true;
     }
 
     match /gallery_stories/{storyId} {
-      allow read: if true;
-      allow write: if true;
+      allow read, write: if true;
     }
 
     // 6. Transport Operators & 4x4 Fleet CMS
     match /cms_transport_operators/{operatorId} {
-      allow read: if true;
-      allow write: if true;
+      allow read, write: if true;
     }
 
     match /cms_transport_routes/{routeId} {
-      allow read: if true;
-      allow write: if true;
+      allow read, write: if true;
     }
 
     match /transport_inquiries/{inquiryId} {
@@ -148,8 +129,7 @@ service cloud.firestore {
 
     // 11. Customer Reviews & Moderation
     match /reviews/{reviewId} {
-      allow read: if true;
-      allow write: if true;
+      allow read, write: if true;
     }
 
     // 12. Support Live Chat Threads & Messages
@@ -187,18 +167,15 @@ service cloud.firestore {
 
     // 17. Stays & Lodges
     match /stays/{stayId} {
-      allow read: if true;
-      allow write: if true;
+      allow read, write: if true;
     }
 
     match /tours/{tourId} {
-      allow read: if true;
-      allow write: if true;
+      allow read, write: if true;
     }
 
     match /testimonials/{testimonialId} {
-      allow read: if true;
-      allow write: if true;
+      allow read, write: if true;
     }
   }
 }
